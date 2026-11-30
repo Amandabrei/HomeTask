@@ -1,4 +1,4 @@
-﻿using HomeTask.HomeTask.Core.Entities;
+﻿using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Interfaces;
 

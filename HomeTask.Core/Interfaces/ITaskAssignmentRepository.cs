@@ -1,4 +1,4 @@
-﻿using HomeTask.HomeTask.Core.Entities;
+﻿using HomeTask.Core.Domain.Entities;
 
 namespace HomeTask.HomeTask.Core.Interfaces
 {

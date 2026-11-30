@@ -1,9 +1,20 @@
 using System.Reflection;
 using HomeTask.HomeTask.Core.Interfaces;
 using HomeTask.HomeTask.Core.Services;
+using HomeTask.HomeTask.Infra.Data;
 using HomeTask.HomeTask.Infra.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var databasePath = Path.Combine(
+    builder.Environment.ContentRootPath,
+    "..",
+    "HomeTask.db"
+);
+
+builder.Services.AddDbContext<HomeTaskDbContext>(options =>
+    options.UseSqlite($"Data Source={databasePath}"));
 
 builder.Services.AddControllers();
 
@@ -27,11 +38,17 @@ builder.Services.AddScoped<FamilyMemberService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<TaskAssignmentService>();
 
-builder.Services.AddSingleton<IFamilyMemberRepository, FamilyMemberRepository>();
-builder.Services.AddSingleton<ITaskRepository, TaskRepository>();
-builder.Services.AddSingleton<ITaskAssignmentRepository, TaskAssignmentRepository>();
+builder.Services.AddScoped<IFamilyMemberRepository, FamilyMemberRepository>();
+builder.Services.AddScoped<ITaskRepository, TaskRepository>();
+builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<HomeTaskDbContext>();
+    await dbContext.Database.EnsureCreatedAsync();
+}
 
 app.UseSwagger();
 app.UseSwaggerUI();

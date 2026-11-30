@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace HomeTask.HomeTask.Core.Entities
+namespace HomeTask.Core.Domain.Entities
 {
     public class FamilyMember
     {

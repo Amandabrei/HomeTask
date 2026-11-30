@@ -1,34 +1,40 @@
-using HomeTask.HomeTask.Core.Entities;
+using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Core.Interfaces;
+using HomeTask.HomeTask.Infra.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeTask.HomeTask.Infra.Repositories
 {
     public class TaskRepository : ITaskRepository
     {
-        private readonly List<TaskList> _tasks = new();
+        private readonly HomeTaskDbContext _context;
 
-        public Task<IEnumerable<TaskList>> GetAllAsync()
+        public TaskRepository(HomeTaskDbContext context)
         {
-            return Task.FromResult<IEnumerable<TaskList>>(_tasks);
+            _context = context;
         }
 
-        public Task<TaskList?> GetByIdAsync(Guid id)
+        public async Task<IEnumerable<TaskList>> GetAllAsync()
         {
-            var task = _tasks.FirstOrDefault(x => x.Id == id);
-
-            return Task.FromResult(task);
+            return await _context.Tasks.ToListAsync();
         }
 
-        public Task AddAsync(TaskList task)
+        public async Task<TaskList?> GetByIdAsync(Guid id)
         {
-            _tasks.Add(task);
-
-            return Task.CompletedTask;
+            return await _context.Tasks
+                .FirstOrDefaultAsync(x => x.Id == id);
         }
 
-        public Task UpdateAsync(TaskList task)
+        public async Task AddAsync(TaskList task)
         {
-            var existingTask = _tasks.FirstOrDefault(x => x.Id == task.Id);
+            await _context.Tasks.AddAsync(task);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateAsync(TaskList task)
+        {
+            var existingTask = await _context.Tasks
+                .FirstOrDefaultAsync(x => x.Id == task.Id);
 
             if (existingTask != null)
             {
@@ -37,21 +43,21 @@ namespace HomeTask.HomeTask.Infra.Repositories
                 existingTask.DueDate = task.DueDate;
                 existingTask.Status = task.Status;
                 existingTask.IsActive = task.IsActive;
-            }
 
-            return Task.CompletedTask;
+                await _context.SaveChangesAsync();
+            }
         }
 
-        public Task DeleteAsync(Guid id)
+        public async Task DeleteAsync(Guid id)
         {
-            var task = _tasks.FirstOrDefault(x => x.Id == id);
+            var task = await _context.Tasks
+                .FirstOrDefaultAsync(x => x.Id == id);
 
             if (task != null)
             {
-                _tasks.Remove(task);
+                _context.Tasks.Remove(task);
+                await _context.SaveChangesAsync();
             }
-
-            return Task.CompletedTask;
         }
     }
 }

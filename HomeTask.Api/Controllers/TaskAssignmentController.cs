@@ -1,10 +1,10 @@
-﻿using HomeTask.HomeTask.Api.DTOs.Requests;
+﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
-using HomeTask.HomeTask.Core.Entities;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HomeTask.HomeTask.Api.Controllers
+namespace HomeTask.Api.Controllers
 {
     /// <summary>
     /// Gerencia as atribuições de tarefas aos membros da família.

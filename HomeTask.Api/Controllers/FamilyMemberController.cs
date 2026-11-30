@@ -1,10 +1,10 @@
-﻿using HomeTask.HomeTask.Api.DTOs.Requests;
+﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
-using HomeTask.HomeTask.Core.Entities;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HomeTask.HomeTask.Api.Controllers
+namespace HomeTask.Api.Controllers
 {
     /// <summary>
     /// Gerencia as operações de cadastro e manutenção dos membros da família.
@@ -67,22 +67,34 @@ namespace HomeTask.HomeTask.Api.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(FamilyMemberResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Create(FamilyMemberCreateRequest request)
         {
-            var newFamilyMember = new FamilyMember(
-                request.Name,
-                request.Email
-            );
+            try
+            {
+                var newFamilyMember = new FamilyMember(
+                    request.Name,
+                    request.Email
+                );
 
-            await _familyMemberService.AddAsync(newFamilyMember);
+                await _familyMemberService.AddAsync(newFamilyMember);
 
-            var response = MapToResponse(newFamilyMember);
+                var response = MapToResponse(newFamilyMember);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = newFamilyMember.Id },
-                response
-            );
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = newFamilyMember.Id },
+                    response
+                );
+            }
+            catch (DuplicateEmailException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         /// <summary>
@@ -91,10 +103,12 @@ namespace HomeTask.HomeTask.Api.Controllers
         /// <param name="id">Identificador do membro que será atualizado.</param>
         /// <param name="request">Novos dados do membro.</param>
         /// <returns>Resultado da atualização.</returns>
+
         [HttpPut("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Update(
             Guid id,
             FamilyMemberUpdateRequest request)
@@ -104,13 +118,25 @@ namespace HomeTask.HomeTask.Api.Controllers
             if (existingMember == null)
                 return NotFound();
 
-            existingMember.Name = request.Name;
-            existingMember.Email = request.Email;
+            try
+            {
+                existingMember.Name = request.Name;
+                existingMember.Email = request.Email;
 
-            await _familyMemberService.UpdateAsync(existingMember);
+                await _familyMemberService.UpdateAsync(existingMember);
 
-            return NoContent();
+                return NoContent();
+            }
+            catch (DuplicateEmailException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
+
 
         /// <summary>
         /// Exclui um membro da família pelo identificador.

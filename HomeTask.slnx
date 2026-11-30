@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="HomeTask.Core/HomeTask.Core.csproj" />
+  <Project Path="HomeTask.Infra/HomeTask.Infra.csproj" />
+  <Project Path="HomeTask.Api/HomeTask.Api.csproj" />
+</Solution>
