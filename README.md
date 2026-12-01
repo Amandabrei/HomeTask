@@ -152,7 +152,7 @@ dotnet restore
 ### 4. Executar a aplicação
 
 ```bash
-dotnet run --urls http://localhost:5000
+dotnet run --project ./HomeTask.Api/HomeTask.Api.csproj --urls http://localhost:5000
 ```
 
 ## Documentação da API — Swagger
