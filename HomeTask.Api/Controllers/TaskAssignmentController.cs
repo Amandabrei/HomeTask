@@ -193,6 +193,13 @@ namespace HomeTask.Api.Controllers
                     "Dados inválidos",
                     exception.Message));
             }
+            catch (KeyNotFoundException exception)
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Referência não encontrada",
+                    exception.Message));
+            }
         }
 
         /// <summary>
