@@ -1,55 +1,67 @@
-using HomeTask.HomeTask.Core.Entities;
+using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Core.Interfaces;
+using HomeTask.HomeTask.Infra.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeTask.HomeTask.Infra.Repositories
 {
     public class FamilyMemberRepository : IFamilyMemberRepository
     {
-        private readonly List<FamilyMember> _familyMembers = new();
+        private readonly HomeTaskDbContext _context;
 
-        public Task<IEnumerable<FamilyMember>> GetAllAsync()
+        public FamilyMemberRepository(HomeTaskDbContext context)
         {
-            return Task.FromResult<IEnumerable<FamilyMember>>(_familyMembers);
+            _context = context;
         }
 
-        public Task<FamilyMember?> GetByIdAsync(Guid id)
+        public async Task<IEnumerable<FamilyMember>> GetAllAsync()
         {
-            var familyMember = _familyMembers.FirstOrDefault(x => x.Id == id);
-
-            return Task.FromResult(familyMember);
+            return await _context.FamilyMembers.ToListAsync();
         }
 
-        public Task AddAsync(FamilyMember familyMember)
+        public async Task<FamilyMember?> GetByIdAsync(Guid id)
         {
-            _familyMembers.Add(familyMember);
-
-            return Task.CompletedTask;
+            return await _context.FamilyMembers
+                .FirstOrDefaultAsync(x => x.Id == id);
         }
 
-        public Task UpdateAsync(FamilyMember familyMember)
+        public async Task<FamilyMember?> GetByEmailAsync(string email)
         {
-            var existingMember = _familyMembers.FirstOrDefault(x => x.Id == familyMember.Id);
+            return await _context.FamilyMembers
+                .FirstOrDefaultAsync(x => x.Email == email);
+        }
+
+        public async Task AddAsync(FamilyMember familyMember)
+        {
+            await _context.FamilyMembers.AddAsync(familyMember);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateAsync(FamilyMember familyMember)
+        {
+            var existingMember = await _context.FamilyMembers
+                .FirstOrDefaultAsync(x => x.Id == familyMember.Id);
 
             if (existingMember != null)
             {
                 existingMember.Name = familyMember.Name;
                 existingMember.Email = familyMember.Email;
                 existingMember.IsActive = familyMember.IsActive;
-            }
 
-            return Task.CompletedTask;
+                await _context.SaveChangesAsync();
+            }
         }
 
-        public Task DeleteAsync(Guid id)
+        public async Task DeleteAsync(Guid id)
         {
-            var familyMember = _familyMembers.FirstOrDefault(x => x.Id == id);
+            var familyMember = await _context.FamilyMembers
+                .FirstOrDefaultAsync(x => x.Id == id);
 
             if (familyMember != null)
             {
-                _familyMembers.Remove(familyMember);
+                _context.FamilyMembers.Remove(familyMember);
+                await _context.SaveChangesAsync();
             }
-
-            return Task.CompletedTask;
         }
     }
 }

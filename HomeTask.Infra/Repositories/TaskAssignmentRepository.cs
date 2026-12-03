@@ -1,72 +1,75 @@
-using HomeTask.HomeTask.Core.Entities;
+using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Core.Interfaces;
+using HomeTask.HomeTask.Infra.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace HomeTask.HomeTask.Infra.Repositories
 {
     public class TaskAssignmentRepository : ITaskAssignmentRepository
     {
-        private readonly List<TaskAssignment> _assignments = new();
+        private readonly HomeTaskDbContext _context;
 
-        public Task<IEnumerable<TaskAssignment>> GetAllAsync()
+        public TaskAssignmentRepository(HomeTaskDbContext context)
         {
-            return Task.FromResult<IEnumerable<TaskAssignment>>(_assignments);
+            _context = context;
         }
 
-        public Task<TaskAssignment?> GetByIdAsync(Guid id)
+        public async Task<IEnumerable<TaskAssignment>> GetAllAsync()
         {
-            var assignment = _assignments.FirstOrDefault(x => x.Id == id);
-
-            return Task.FromResult(assignment);
+            return await _context.TaskAssignments.ToListAsync();
         }
 
-        public Task<IEnumerable<TaskAssignment>> GetByTaskIdAsync(Guid taskId)
+        public async Task<TaskAssignment?> GetByIdAsync(Guid id)
         {
-            var assignments = _assignments
-                .Where(x => x.TaskListId == taskId);
-
-            return Task.FromResult<IEnumerable<TaskAssignment>>(assignments);
+            return await _context.TaskAssignments
+                .FirstOrDefaultAsync(x => x.Id == id);
         }
 
-        public Task<IEnumerable<TaskAssignment>> GetByFamilyMemberIdAsync(Guid familyMemberId)
+        public async Task<IEnumerable<TaskAssignment>> GetByTaskIdAsync(Guid taskId)
         {
-            var assignments = _assignments
-                .Where(x => x.FamilyMemberId == familyMemberId);
-
-            return Task.FromResult<IEnumerable<TaskAssignment>>(assignments);
+            return await _context.TaskAssignments
+                .Where(x => x.TaskListId == taskId)
+                .ToListAsync();
         }
 
-        public Task AddAsync(TaskAssignment assignment)
+        public async Task<IEnumerable<TaskAssignment>> GetByFamilyMemberIdAsync(Guid familyMemberId)
         {
-            _assignments.Add(assignment);
-
-            return Task.CompletedTask;
+            return await _context.TaskAssignments
+                .Where(x => x.FamilyMemberId == familyMemberId)
+                .ToListAsync();
         }
 
-        public Task UpdateAsync(TaskAssignment assignment)
+        public async Task AddAsync(TaskAssignment assignment)
         {
-            var existingAssignment = _assignments
-                .FirstOrDefault(x => x.Id == assignment.Id);
+            await _context.TaskAssignments.AddAsync(assignment);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateAsync(TaskAssignment assignment)
+        {
+            var existingAssignment = await _context.TaskAssignments
+                .FirstOrDefaultAsync(x => x.Id == assignment.Id);
 
             if (existingAssignment != null)
             {
                 existingAssignment.TaskListId = assignment.TaskListId;
                 existingAssignment.FamilyMemberId = assignment.FamilyMemberId;
                 existingAssignment.CompletedAt = assignment.CompletedAt;
-            }
 
-            return Task.CompletedTask;
+                await _context.SaveChangesAsync();
+            }
         }
 
-        public Task DeleteAsync(Guid id)
+        public async Task DeleteAsync(Guid id)
         {
-            var assignment = _assignments.FirstOrDefault(x => x.Id == id);
+            var assignment = await _context.TaskAssignments
+                .FirstOrDefaultAsync(x => x.Id == id);
 
             if (assignment != null)
             {
-                _assignments.Remove(assignment);
+                _context.TaskAssignments.Remove(assignment);
+                await _context.SaveChangesAsync();
             }
-
-            return Task.CompletedTask;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using HomeTask.HomeTask.Core.Entities;
+﻿using HomeTask.Core.Domain.Entities;
 
 namespace HomeTask.HomeTask.Core.Interfaces
 {
@@ -7,6 +7,8 @@ namespace HomeTask.HomeTask.Core.Interfaces
         Task<IEnumerable<FamilyMember>> GetAllAsync();
 
         Task<FamilyMember?> GetByIdAsync(Guid id);
+
+        Task<FamilyMember?> GetByEmailAsync(string email);
 
         Task AddAsync(FamilyMember familyMember);
 

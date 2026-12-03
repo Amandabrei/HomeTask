@@ -2,7 +2,7 @@
 using System.Text;
 using HomeTask.HomeTask.Core.Enums;
 
-namespace HomeTask.HomeTask.Core.Entities
+namespace HomeTask.Core.Domain.Entities
 {
     public class TaskList
     {

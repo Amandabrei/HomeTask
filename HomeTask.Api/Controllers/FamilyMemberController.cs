@@ -1,8 +1,10 @@
-﻿using HomeTask.HomeTask.Core.Entities;
+﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Api.DTOs.Requests;
+using HomeTask.HomeTask.Api.DTOs.Responses;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HomeTask.HomeTask.Api.Controllers
+namespace HomeTask.Api.Controllers
 {
     /// <summary>
     /// Gerencia as operações de cadastro e manutenção dos membros da família.
@@ -16,111 +18,187 @@ namespace HomeTask.HomeTask.Api.Controllers
         /// <summary>
         /// Inicializa o controller de membros da família.
         /// </summary>
-        /// <param name="familyMemberService">Serviço responsável pelas operações dos membros.</param>
         public FamilyMemberController(FamilyMemberService familyMemberService)
         {
             _familyMemberService = familyMemberService;
         }
 
         /// <summary>
-        /// Retorna todos os membros cadastrados na família.
+        /// Retorna todos os membros da família cadastrados.
         /// </summary>
-        /// <returns>Lista de membros da família.</returns>
         [HttpGet]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(IEnumerable<FamilyMemberResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var familyMembers = await _familyMemberService.GetAllAsync();
-            return Ok(familyMembers);
+
+            var response = familyMembers.Select(MapToResponse);
+
+            return Ok(response);
         }
 
         /// <summary>
         /// Busca um membro da família pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador único do membro.</param>
-        /// <returns>Dados do membro encontrado.</returns>
         [HttpGet("{id}")]
-        [ProducesResponseType(typeof(FamilyMember), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(FamilyMemberResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(Guid id)
         {
             var familyMember = await _familyMemberService.GetByIdAsync(id);
 
             if (familyMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
-            return Ok(familyMember);
+            return Ok(MapToResponse(familyMember));
         }
 
         /// <summary>
         /// Cadastra um novo membro da família.
         /// </summary>
-        /// <param name="familyMember">Dados do membro que será cadastrado.</param>
-        /// <returns>Dados do membro criado.</returns>
         [HttpPost]
-        [ProducesResponseType(typeof(FamilyMember), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> Create(FamilyMember familyMember)
+        [ProducesResponseType(typeof(FamilyMemberResponse), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Create(FamilyMemberCreateRequest request)
         {
-            var newFamilyMember = new FamilyMember(
-                familyMember.Name,
-                familyMember.Email
-            );
+            try
+            {
+                var newFamilyMember = new FamilyMember(
+                    request.Name,
+                    request.Email
+                );
 
-            await _familyMemberService.AddAsync(newFamilyMember);
+                await _familyMemberService.AddAsync(newFamilyMember);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = newFamilyMember.Id },
-                newFamilyMember
-            );
+                var response = MapToResponse(newFamilyMember);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = newFamilyMember.Id },
+                    response
+                );
+            }
+            catch (DuplicateEmailException exception)
+            {
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "E-mail já cadastrado",
+                    exception.Message));
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
+            }
         }
 
         /// <summary>
-        /// Atualiza os dados de um membro da família.
+        /// Atualiza os dados de um membro da família existente.
         /// </summary>
-        /// <param name="id">Identificador do membro que será atualizado.</param>
-        /// <param name="familyMember">Novos dados do membro.</param>
-        /// <returns>Resultado da operação de atualização.</returns>
         [HttpPut("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Update(
             Guid id,
-            FamilyMember familyMember)
+            FamilyMemberUpdateRequest request)
         {
-            if (id != familyMember.Id)
-                return BadRequest("O ID da rota é diferente do ID do integrante.");
-
             var existingMember = await _familyMemberService.GetByIdAsync(id);
 
             if (existingMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
-            await _familyMemberService.UpdateAsync(familyMember);
+            try
+            {
+                existingMember.Name = request.Name;
+                existingMember.Email = request.Email;
 
-            return NoContent();
+                await _familyMemberService.UpdateAsync(existingMember);
+
+                return NoContent();
+            }
+            catch (DuplicateEmailException exception)
+            {
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "E-mail já cadastrado",
+                    exception.Message));
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
+            }
         }
 
         /// <summary>
-        /// Remove um membro da família pelo identificador.
+        /// Exclui um membro da família pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador do membro que será removido.</param>
-        /// <returns>Resultado da operação de exclusão.</returns>
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(Guid id)
         {
             var existingMember = await _familyMemberService.GetByIdAsync(id);
 
             if (existingMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
             await _familyMemberService.DeleteAsync(id);
 
             return NoContent();
+        }
+
+        /// <summary>
+        /// Converte a entidade em DTO de resposta.
+        /// </summary>
+        private static FamilyMemberResponse MapToResponse(FamilyMember member)
+        {
+            return new FamilyMemberResponse
+            {
+                Id = member.Id,
+                Name = member.Name,
+                Email = member.Email,
+                CreatedAt = member.CreatedAt,
+                IsActive = member.IsActive
+            };
+        }
+
+        /// <summary>
+        /// Cria uma resposta padronizada para erros da API.
+        /// </summary>
+        private static ProblemDetails CreateProblemDetails(
+            int status,
+            string title,
+            string detail)
+        {
+            return new ProblemDetails
+            {
+                Status = status,
+                Title = title,
+                Detail = detail
+            };
         }
     }
 }
