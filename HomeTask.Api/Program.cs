@@ -1,4 +1,5 @@
 using System.Reflection;
+using HomeTask.Api.Middlewares;
 using HomeTask.HomeTask.Core.Interfaces;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.HomeTask.Infra.Data;
@@ -6,6 +7,13 @@ using HomeTask.HomeTask.Infra.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Configuração de data e hora nos logs do console.
+builder.Logging.AddSimpleConsole(options =>
+{
+    options.TimestampFormat = "yyyy-MM-dd HH:mm:ss.fff ";
+    options.UseUtcTimestamp = false;
+});
 
 var databasePath = Path.Combine(
     builder.Environment.ContentRootPath,
@@ -49,6 +57,8 @@ using (var scope = app.Services.CreateScope())
     var dbContext = scope.ServiceProvider.GetRequiredService<HomeTaskDbContext>();
     await dbContext.Database.EnsureCreatedAsync();
 }
+
+app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseSwagger();
 app.UseSwaggerUI();

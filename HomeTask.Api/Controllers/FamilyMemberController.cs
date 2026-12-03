@@ -18,9 +18,6 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Inicializa o controller de membros da família.
         /// </summary>
-        /// <param name="familyMemberService">
-        /// Serviço responsável pelas operações dos membros da família.
-        /// </param>
         public FamilyMemberController(FamilyMemberService familyMemberService)
         {
             _familyMemberService = familyMemberService;
@@ -29,14 +26,13 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Retorna todos os membros da família cadastrados.
         /// </summary>
-        /// <returns>Lista de membros da família.</returns>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<FamilyMemberResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var familyMembers = await _familyMemberService.GetAllAsync();
 
-            var response = familyMembers.Select(member => MapToResponse(member));
+            var response = familyMembers.Select(MapToResponse);
 
             return Ok(response);
         }
@@ -44,17 +40,20 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Busca um membro da família pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador único do membro.</param>
-        /// <returns>Dados do membro encontrado.</returns>
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(FamilyMemberResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(Guid id)
         {
             var familyMember = await _familyMemberService.GetByIdAsync(id);
 
             if (familyMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
             return Ok(MapToResponse(familyMember));
         }
@@ -62,12 +61,10 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Cadastra um novo membro da família.
         /// </summary>
-        /// <param name="request">Dados do membro que será cadastrado.</param>
-        /// <returns>Dados do membro criado.</returns>
         [HttpPost]
         [ProducesResponseType(typeof(FamilyMemberResponse), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Create(FamilyMemberCreateRequest request)
         {
             try
@@ -87,28 +84,30 @@ namespace HomeTask.Api.Controllers
                     response
                 );
             }
-            catch (DuplicateEmailException ex)
+            catch (DuplicateEmailException exception)
             {
-                return Conflict(new { message = ex.Message });
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "E-mail já cadastrado",
+                    exception.Message));
             }
-            catch (ArgumentException ex)
+            catch (ArgumentException exception)
             {
-                return BadRequest(new { message = ex.Message });
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
             }
         }
 
         /// <summary>
         /// Atualiza os dados de um membro da família existente.
         /// </summary>
-        /// <param name="id">Identificador do membro que será atualizado.</param>
-        /// <param name="request">Novos dados do membro.</param>
-        /// <returns>Resultado da atualização.</returns>
-
         [HttpPut("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Update(
             Guid id,
             FamilyMemberUpdateRequest request)
@@ -116,7 +115,12 @@ namespace HomeTask.Api.Controllers
             var existingMember = await _familyMemberService.GetByIdAsync(id);
 
             if (existingMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
             try
             {
@@ -127,37 +131,48 @@ namespace HomeTask.Api.Controllers
 
                 return NoContent();
             }
-            catch (DuplicateEmailException ex)
+            catch (DuplicateEmailException exception)
             {
-                return Conflict(new { message = ex.Message });
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "E-mail já cadastrado",
+                    exception.Message));
             }
-            catch (ArgumentException ex)
+            catch (ArgumentException exception)
             {
-                return BadRequest(new { message = ex.Message });
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
             }
         }
-
 
         /// <summary>
         /// Exclui um membro da família pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador do membro que será excluído.</param>
-        /// <returns>Resultado da exclusão.</returns>
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(Guid id)
         {
             var existingMember = await _familyMemberService.GetByIdAsync(id);
 
             if (existingMember == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Membro não encontrado",
+                    "Não foi encontrado um membro da família com o identificador informado."));
+            }
 
             await _familyMemberService.DeleteAsync(id);
 
             return NoContent();
         }
 
+        /// <summary>
+        /// Converte a entidade em DTO de resposta.
+        /// </summary>
         private static FamilyMemberResponse MapToResponse(FamilyMember member)
         {
             return new FamilyMemberResponse
@@ -167,6 +182,22 @@ namespace HomeTask.Api.Controllers
                 Email = member.Email,
                 CreatedAt = member.CreatedAt,
                 IsActive = member.IsActive
+            };
+        }
+
+        /// <summary>
+        /// Cria uma resposta padronizada para erros da API.
+        /// </summary>
+        private static ProblemDetails CreateProblemDetails(
+            int status,
+            string title,
+            string detail)
+        {
+            return new ProblemDetails
+            {
+                Status = status,
+                Title = title,
+                Detail = detail
             };
         }
     }

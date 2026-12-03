@@ -18,7 +18,6 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Inicializa o controller de tarefas.
         /// </summary>
-        /// <param name="taskService">Serviço responsável pelas operações de tarefas.</param>
         public TaskListController(TaskService taskService)
         {
             _taskService = taskService;
@@ -27,7 +26,6 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Retorna todas as tarefas cadastradas.
         /// </summary>
-        /// <returns>Lista de tarefas.</returns>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<TaskListResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
@@ -42,17 +40,20 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Busca uma tarefa pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador único da tarefa.</param>
-        /// <returns>Dados da tarefa encontrada.</returns>
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(Guid id)
         {
             var task = await _taskService.GetByIdAsync(id);
 
             if (task == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Tarefa não encontrada",
+                    "Não foi encontrada uma tarefa com o identificador informado."));
+            }
 
             return Ok(MapToResponse(task));
         }
@@ -60,39 +61,45 @@ namespace HomeTask.Api.Controllers
         /// <summary>
         /// Cadastra uma nova tarefa.
         /// </summary>
-        /// <param name="request">Dados da tarefa que será cadastrada.</param>
-        /// <returns>Dados da tarefa criada.</returns>
         [HttpPost]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Create(TaskListCreateRequest request)
         {
-            var newTask = new TaskList(
-                request.NameTask,
-                request.Description,
-                request.DueDate
-            );
+            try
+            {
+                var newTask = new TaskList(
+                    request.NameTask,
+                    request.Description,
+                    request.DueDate
+                );
 
-            await _taskService.AddAsync(newTask);
+                await _taskService.AddAsync(newTask);
 
-            var response = MapToResponse(newTask);
+                var response = MapToResponse(newTask);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = newTask.Id },
-                response
-            );
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = newTask.Id },
+                    response
+                );
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
+            }
         }
 
         /// <summary>
         /// Atualiza os dados de uma tarefa existente.
         /// </summary>
-        /// <param name="id">Identificador da tarefa que será atualizada.</param>
-        /// <param name="request">Novos dados da tarefa.</param>
-        /// <returns>Resultado da atualização.</returns>
         [HttpPut("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Update(
             Guid id,
             TaskListUpdateRequest request)
@@ -100,62 +107,95 @@ namespace HomeTask.Api.Controllers
             var existingTask = await _taskService.GetByIdAsync(id);
 
             if (existingTask == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Tarefa não encontrada",
+                    "Não foi encontrada uma tarefa com o identificador informado."));
+            }
 
-            existingTask.NameTask = request.NameTask;
-            existingTask.Description = request.Description;
-            existingTask.DueDate = request.DueDate;
+            try
+            {
+                existingTask.NameTask = request.NameTask;
+                existingTask.Description = request.Description;
+                existingTask.DueDate = request.DueDate;
 
-            await _taskService.UpdateAsync(existingTask);
+                await _taskService.UpdateAsync(existingTask);
 
-            return NoContent();
+                return NoContent();
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
+            }
         }
 
         /// <summary>
         /// Atualiza somente o status de uma tarefa.
         /// </summary>
-        /// <param name="id">Identificador da tarefa.</param>
-        /// <param name="request">Novo status da tarefa.</param>
-        /// <returns>Resultado da atualização.</returns>
         [HttpPatch("{id}/status")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateStatus(
             Guid id,
             UpdateTaskStatusRequest request)
         {
-            var updated = await _taskService.UpdateStatusAsync(
-                id,
-                request.Status
-            );
+            try
+            {
+                var updated = await _taskService.UpdateStatusAsync(
+                    id,
+                    request.Status
+                );
 
-            if (!updated)
-                return NotFound();
+                if (!updated)
+                {
+                    return NotFound(CreateProblemDetails(
+                        StatusCodes.Status404NotFound,
+                        "Tarefa não encontrada",
+                        "Não foi encontrada uma tarefa com o identificador informado."));
+                }
 
-            return NoContent();
+                return NoContent();
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Dados inválidos",
+                    exception.Message));
+            }
         }
 
         /// <summary>
         /// Exclui uma tarefa pelo identificador.
         /// </summary>
-        /// <param name="id">Identificador da tarefa que será excluída.</param>
-        /// <returns>Resultado da exclusão.</returns>
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(Guid id)
         {
             var existingTask = await _taskService.GetByIdAsync(id);
 
             if (existingTask == null)
-                return NotFound();
+            {
+                return NotFound(CreateProblemDetails(
+                    StatusCodes.Status404NotFound,
+                    "Tarefa não encontrada",
+                    "Não foi encontrada uma tarefa com o identificador informado."));
+            }
 
             await _taskService.DeleteAsync(id);
 
             return NoContent();
         }
 
+        /// <summary>
+        /// Converte a entidade em DTO de resposta.
+        /// </summary>
         private static TaskListResponse MapToResponse(TaskList task)
         {
             return new TaskListResponse
@@ -167,6 +207,22 @@ namespace HomeTask.Api.Controllers
                 DueDate = task.DueDate,
                 Status = task.Status,
                 IsActive = task.IsActive
+            };
+        }
+
+        /// <summary>
+        /// Cria uma resposta padronizada para erros da API.
+        /// </summary>
+        private static ProblemDetails CreateProblemDetails(
+            int status,
+            string title,
+            string detail)
+        {
+            return new ProblemDetails
+            {
+                Status = status,
+                Title = title,
+                Detail = detail
             };
         }
     }
