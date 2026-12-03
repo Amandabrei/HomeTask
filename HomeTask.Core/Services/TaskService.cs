@@ -150,6 +150,16 @@ namespace HomeTask.HomeTask.Core.Services
                         "O nome da tarefa é obrigatório.");
                 }
 
+                if (task.DueDate < DateTime.UtcNow)
+                {
+                    _logger.LogWarning(
+                        "Atualização não realizada: data de vencimento no passado. ID: {TaskId}",
+                        task.Id);
+
+                    throw new ArgumentException(
+                        "A data de vencimento não pode estar no passado.");
+                }
+
                 _logger.LogDebug(
                     "Entrando no repositório: atualização de tarefa {TaskId}.",
                     task.Id);
