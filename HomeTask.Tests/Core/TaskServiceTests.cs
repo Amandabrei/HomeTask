@@ -87,4 +87,77 @@ public class TaskServiceTests
     {
         await Assert.ThrowsAsync<KeyNotFoundException>(() => CreateService().DeleteAsync(Guid.NewGuid()));
     }
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsAllTasks()
+    {
+        var first = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var second = new TaskList("Dishes", null, DateTime.UtcNow.AddDays(2));
+        _repository.Tasks.AddRange([first, second]);
+
+        var result = await CreateService().GetAllAsync();
+
+        Assert.Equal([first, second], result);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_ReturnsMatchingTask()
+    {
+        var expected = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        _repository.Tasks.Add(expected);
+
+        var result = await CreateService().GetByIdAsync(expected.Id);
+
+        Assert.Same(expected, result);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_MissingTask_ReturnsNull()
+    {
+        var result = await CreateService().GetByIdAsync(Guid.NewGuid());
+
+        Assert.Null(result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task UpdateAsync_EmptyName_ThrowsArgumentExceptionWithoutUpdating(string? name)
+    {
+        var existing = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        _repository.Tasks.Add(existing);
+        existing.NameTask = name!;
+
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().UpdateAsync(existing));
+
+        Assert.Same(existing, Assert.Single(_repository.Tasks));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ValidTask_PersistsChanges()
+    {
+        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        _repository.Tasks.Add(task);
+        task.NameTask = "Clean the kitchen";
+        task.Description = "Wipe counters and sweep";
+
+        await CreateService().UpdateAsync(task);
+
+        Assert.Same(task, Assert.Single(_repository.Tasks));
+        Assert.Equal("Clean the kitchen", _repository.Tasks[0].NameTask);
+        Assert.Equal("Wipe counters and sweep", _repository.Tasks[0].Description);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ExistingTask_RemovesOnlyThatTask()
+    {
+        var toDelete = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var remaining = new TaskList("Dishes", null, DateTime.UtcNow.AddDays(2));
+        _repository.Tasks.AddRange([toDelete, remaining]);
+
+        await CreateService().DeleteAsync(toDelete.Id);
+
+        Assert.Equal([remaining], _repository.Tasks);
+    }
 }
