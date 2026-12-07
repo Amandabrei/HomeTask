@@ -1,6 +1,7 @@
 <Solution>
-  <Project Path="HomeTask.Core/HomeTask.Core.csproj" />
-  <Project Path="HomeTask.Infra/HomeTask.Infra.csproj" />
   <Project Path="HomeTask.Api/HomeTask.Api.csproj" />
+  <Project Path="HomeTask.Core/HomeTask.Core.csproj" />
+  <Project Path="HomeTask.Front/HomeTask.Front.csproj" Id="2970676e-3278-46db-b19f-f3d9ab77feaf" />
+  <Project Path="HomeTask.Infra/HomeTask.Infra.csproj" />
   <Project Path="HomeTask.Tests/HomeTask.Tests.csproj" Id="bad3646d-6374-4c8f-9cbb-036c1bf6ae3f" />
 </Solution>

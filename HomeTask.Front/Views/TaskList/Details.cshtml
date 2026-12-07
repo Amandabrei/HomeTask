@@ -1,0 +1,39 @@
+﻿@model HomeTask.Front.Models.Tasks.TaskListResponseModel
+
+@{
+    ViewData["Title"] = "Detalhes da tarefa";
+}
+
+<div class="container mt-4">
+    <h2>Detalhes da tarefa</h2>
+
+    <dl class="row">
+        <dt class="col-sm-3">Nome</dt>
+        <dd class="col-sm-9">@Model.NameTask</dd>
+
+        <dt class="col-sm-3">Descrição</dt>
+        <dd class="col-sm-9">@Model.Description</dd>
+
+        <dt class="col-sm-3">Data de criação</dt>
+        <dd class="col-sm-9">@Model.CreatedAt.ToString("dd/MM/yyyy")</dd>
+
+        <dt class="col-sm-3">Data de vencimento</dt>
+        <dd class="col-sm-9">@Model.DueDate.ToString("dd/MM/yyyy")</dd>
+
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">@Model.Status</dd>
+
+        <dt class="col-sm-3">Ativa</dt>
+        <dd class="col-sm-9">@(Model.IsActive ? "Sim" : "Não")</dd>
+    </dl>
+
+    <a asp-action="Index" class="btn btn-secondary">
+        Voltar
+    </a>
+
+    <a asp-action="Edit"
+       asp-route-id="@Model.Id"
+       class="btn btn-warning">
+        Editar
+    </a>
+</div>

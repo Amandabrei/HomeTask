@@ -1,0 +1,51 @@
+﻿@model HomeTask.Front.Models.TaskAssignments.TaskAssignmentCreateModel
+
+@{
+    ViewData["Title"] = "Nova atribuição";
+}
+
+<div class="container mt-4">
+    <h2>Nova atribuição de tarefa</h2>
+
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        <div class="mb-3">
+            <label asp-for="TaskListId" class="form-label">
+                Tarefa
+            </label>
+
+            <select asp-for="TaskListId"
+                    asp-items="ViewBag.Tasks"
+                    class="form-select">
+                <option value="">Selecione uma tarefa</option>
+            </select>
+
+            <span asp-validation-for="TaskListId"
+                  class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="FamilyMemberId" class="form-label">
+                Membro da família
+            </label>
+
+            <select asp-for="FamilyMemberId"
+                    asp-items="ViewBag.FamilyMembers"
+                    class="form-select">
+                <option value="">Selecione um membro</option>
+            </select>
+
+            <span asp-validation-for="FamilyMemberId"
+                  class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Salvar
+        </button>
+
+        <a asp-action="Index" class="btn btn-secondary">
+            Voltar
+        </a>
+    </form>
+</div>

@@ -1,0 +1,39 @@
+﻿@model HomeTask.Front.Models.Tasks.TaskListResponseModel
+
+@{
+    ViewData["Title"] = "Excluir tarefa";
+}
+
+<div class="container mt-4">
+    <h2>Excluir tarefa</h2>
+
+    <div class="alert alert-warning">
+        Tem certeza de que deseja excluir esta tarefa?
+    </div>
+
+    <dl class="row">
+        <dt class="col-sm-3">Nome</dt>
+        <dd class="col-sm-9">@Model.NameTask</dd>
+
+        <dt class="col-sm-3">Descrição</dt>
+        <dd class="col-sm-9">@Model.Description</dd>
+
+        <dt class="col-sm-3">Prazo</dt>
+        <dd class="col-sm-9">@Model.DueDate.ToString("dd/MM/yyyy")</dd>
+
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">@Model.Status</dd>
+    </dl>
+
+    <form asp-action="Delete" method="post">
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        <button type="submit" class="btn btn-danger">
+            Confirmar exclusão
+        </button>
+
+        <a asp-action="Index" class="btn btn-secondary">
+            Cancelar
+        </a>
+    </form>
+</div>

@@ -1,0 +1,129 @@
+﻿using HomeTask.Front.Models.Tasks;
+using HomeTask.Front.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HomeTask.Front.Controllers;
+
+public class TaskListController : Controller
+{
+    private readonly TaskListApiService _taskListApiService;
+
+    public TaskListController(TaskListApiService taskListApiService)
+    {
+        _taskListApiService = taskListApiService;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var tasks = await _taskListApiService.GetAllAsync();
+
+        return View(tasks);
+    }
+
+    [HttpGet]
+    public IActionResult Create()
+    {
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(TaskListCreateModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        await _taskListApiService.CreateAsync(model);
+
+        return RedirectToAction(nameof(Index));
+    }
+
+
+    [HttpGet]
+    public async Task<IActionResult> Details(Guid id)
+    {
+        var task = await _taskListApiService.GetByIdAsync(id);
+
+        if (task == null)
+        {
+            return NotFound();
+        }
+
+        return View(task);
+    }
+
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var task = await _taskListApiService.GetByIdAsync(id);
+
+        if (task == null)
+        {
+            return NotFound();
+        }
+
+        var model = new TaskListUpdateModel
+        {
+            NameTask = task.NameTask,
+            Description = task.Description,
+            DueDate = task.DueDate
+        };
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, TaskListUpdateModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        await _taskListApiService.UpdateAsync(id, model);
+
+        return RedirectToAction(nameof(Index));
+    }
+
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateStatus(Guid id, UpdateTaskStatusModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        await _taskListApiService.UpdateStatusAsync(id, model);
+
+        return RedirectToAction(nameof(Index));
+    }
+
+
+    [HttpGet]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var task = await _taskListApiService.GetByIdAsync(id);
+
+        if (task == null)
+        {
+            return NotFound();
+        }
+
+        return View(task);
+    }
+
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(Guid id)
+    {
+        await _taskListApiService.DeleteAsync(id);
+
+        return RedirectToAction(nameof(Index));
+    }
+}
