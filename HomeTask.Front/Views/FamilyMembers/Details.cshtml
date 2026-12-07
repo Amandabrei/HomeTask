@@ -1,0 +1,40 @@
+﻿@model HomeTask.Front.Models.FamilyMembers.FamilyMemberResponseModel
+
+@{
+    ViewData["Title"] = "Detalhes do Familiar";
+}
+
+<div class="container mt-4">
+    <h1>Detalhes do Familiar</h1>
+
+    <div class="card mt-3">
+        <div class="card-body">
+            <dl class="row">
+                <dt class="col-sm-3">Nome</dt>
+                <dd class="col-sm-9">@Model.Name</dd>
+
+                <dt class="col-sm-3">E-mail</dt>
+                <dd class="col-sm-9">@(Model.Email ?? "-")</dd>
+
+                <dt class="col-sm-3">Data de Cadastro</dt>
+                <dd class="col-sm-9">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+
+                <dt class="col-sm-3">Ativo</dt>
+                <dd class="col-sm-9">@(Model.IsActive ? "Sim" : "Não")</dd>
+
+                <dt class="col-sm-3">Identificador</dt>
+                <dd class="col-sm-9">@Model.Id</dd>
+            </dl>
+
+            <a asp-action="Index" class="btn btn-secondary">
+                Voltar
+            </a>
+
+            <a asp-action="Edit"
+               asp-route-id="@Model.Id"
+               class="btn btn-warning">
+                Editar
+            </a>
+        </div>
+    </div>
+</div>

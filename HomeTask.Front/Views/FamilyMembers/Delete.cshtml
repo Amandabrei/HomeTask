@@ -1,0 +1,46 @@
+﻿@model HomeTask.Front.Models.FamilyMembers.FamilyMemberResponseModel
+
+@{
+    ViewData["Title"] = "Excluir Familiar";
+}
+
+<div class="container mt-4">
+    <h1>Excluir Familiar</h1>
+
+    <div class="alert alert-warning mt-3">
+        Tem certeza de que deseja excluir este familiar?
+        Esta ação não poderá ser desfeita.
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">@Model.Name</h5>
+
+            <p class="card-text">
+                <strong>E-mail:</strong> @(Model.Email ?? "-")
+            </p>
+
+            <p class="card-text">
+                <strong>Data de Cadastro:</strong>
+                @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+            </p>
+
+            <p class="card-text">
+                <strong>Ativo:</strong>
+                @(Model.IsActive ? "Sim" : "Não")
+            </p>
+
+            <form asp-action="Delete" method="post">
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <button type="submit" class="btn btn-danger">
+                    Confirmar exclusão
+                </button>
+
+                <a asp-action="Index" class="btn btn-secondary">
+                    Cancelar
+                </a>
+            </form>
+        </div>
+    </div>
+</div>

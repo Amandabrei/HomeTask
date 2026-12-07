@@ -1,0 +1,43 @@
+﻿@model HomeTask.Front.Models.TaskAssignments.TaskAssignmentResponseModel
+
+@{
+    ViewData["Title"] = "Excluir atribuição";
+}
+
+<div class="container mt-4">
+    <h2>Excluir atribuição</h2>
+
+    <p>Tem certeza de que deseja excluir esta atribuição?</p>
+
+    <dl class="row">
+        <dt class="col-sm-3">Tarefa</dt>
+        <dd class="col-sm-9">@Model.TaskName</dd>
+
+        <dt class="col-sm-3">Membro da família</dt>
+        <dd class="col-sm-9">@Model.FamilyMemberName</dd>
+
+        <dt class="col-sm-3">Data da atribuição</dt>
+        <dd class="col-sm-9">
+            @Model.AssignedAt.ToString("dd/MM/yyyy HH:mm")
+        </dd>
+
+        <dt class="col-sm-3">Data de conclusão</dt>
+        <dd class="col-sm-9">
+            @(Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
+        </dd>
+    </dl>
+
+    <form asp-action="Delete" method="post">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        <button type="submit" class="btn btn-danger">
+            Confirmar exclusão
+        </button>
+
+        <a asp-action="Index" class="btn btn-secondary">
+            Cancelar
+        </a>
+    </form>
+</div>
