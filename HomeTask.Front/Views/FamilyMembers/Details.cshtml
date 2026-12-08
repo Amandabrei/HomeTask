@@ -5,11 +5,19 @@
 }
 
 <div class="container mt-4">
-    <h1>Detalhes do Familiar</h1>
 
-    <div class="card mt-3">
+    <div class="mb-4">
+        <h1 class="ht-title">Detalhes do Familiar</h1>
+        <p class="text-muted mb-0">
+            Consulte as informações do membro da família.
+        </p>
+    </div>
+
+    <div class="card shadow-sm">
         <div class="card-body">
-            <dl class="row">
+
+            <dl class="row mb-4">
+
                 <dt class="col-sm-3">Nome</dt>
                 <dd class="col-sm-9">@Model.Name</dd>
 
@@ -17,24 +25,35 @@
                 <dd class="col-sm-9">@(Model.Email ?? "-")</dd>
 
                 <dt class="col-sm-3">Data de Cadastro</dt>
-                <dd class="col-sm-9">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+                <dd class="col-sm-9">
+                    @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                </dd>
 
                 <dt class="col-sm-3">Ativo</dt>
-                <dd class="col-sm-9">@(Model.IsActive ? "Sim" : "Não")</dd>
+                <dd class="col-sm-9">
+                    @(Model.IsActive ? "Sim" : "Não")
+                </dd>
 
                 <dt class="col-sm-3">Identificador</dt>
                 <dd class="col-sm-9">@Model.Id</dd>
+
             </dl>
 
-            <a asp-action="Index" class="btn btn-secondary">
-                Voltar
-            </a>
+            <div class="d-flex flex-wrap gap-2">
 
-            <a asp-action="Edit"
-               asp-route-id="@Model.Id"
-               class="btn btn-warning">
-                Editar
-            </a>
+                <a asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn ht-btn-primary">
+                    Editar
+                </a>
+
+                <a asp-action="Index" class="btn ht-btn-outline">
+                    Voltar
+                </a>
+
+            </div>
+
         </div>
     </div>
+
 </div>

@@ -1,31 +1,194 @@
+
+/* ========================================
+   IDENTIDADE VISUAL - HOMETASK
+======================================== */
+
+:root {
+    --ht-primary: #198754;
+    --ht-primary-dark: #146c43;
+    --ht-primary-light: #e8f5ee;
+    --ht-background: #f8faf9;
+    --ht-surface: #ffffff;
+    --ht-text: #343a40;
+    --ht-muted: #6c757d;
+    --ht-border: #dee2e6;
+    --ht-danger: #dc3545;
+    --ht-warning: #ffc107;
+    --ht-info: #0dcaf0;
+}
+
+/* ========================================
+   CONFIGURAÇÕES GERAIS
+======================================== */
+
 html {
-  font-size: 14px;
+    font-size: 14px;
+    position: relative;
+    min-height: 100%;
 }
 
 @media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-html {
-  position: relative;
-  min-height: 100%;
+    html {
+        font-size: 16px;
+    }
 }
 
 body {
-  margin-bottom: 60px;
+    margin: 0;
+    margin-bottom: 60px;
+    background-color: var(--ht-background);
+    color: var(--ht-text);
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+/* ========================================
+   TÍTULOS E TEXTOS
+======================================== */
+
+h1, h2, h3, h4, h5, h6 {
+    color: var(--ht-text);
+    font-weight: 600;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+.text-muted {
+    color: var(--ht-muted) !important;
+}
+
+/* ========================================
+   BOTÕES
+======================================== */
+
+.btn-primary,
+.btn-success {
+    background-color: var(--ht-primary);
+    border-color: var(--ht-primary);
+    color: #ffffff;
+}
+
+    .btn-primary:hover,
+    .btn-success:hover {
+        background-color: var(--ht-primary-dark);
+        border-color: var(--ht-primary-dark);
+        color: #ffffff;
+    }
+
+.btn-outline-success {
+    color: var(--ht-primary);
+    border-color: var(--ht-primary);
+}
+
+    .btn-outline-success:hover {
+        background-color: var(--ht-primary);
+        border-color: var(--ht-primary);
+        color: #ffffff;
+    }
+
+/* ========================================
+   CARTÕES
+======================================== */
+
+.card {
+    background-color: var(--ht-surface);
+    border: 1px solid var(--ht-border);
+    border-radius: 12px;
+}
+
+.card-title {
+    color: var(--ht-primary);
+}
+
+/* ========================================
+   TABELAS
+======================================== */
+
+.table {
+    background-color: var(--ht-surface);
+    vertical-align: middle;
+}
+
+.table-success {
+    --bs-table-bg: var(--ht-primary-light);
+    --bs-table-color: var(--ht-text);
+}
+
+/* ========================================
+   FORMULÁRIOS
+======================================== */
+
+.form-control,
+.form-select {
+    border-color: var(--ht-border);
+}
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: var(--ht-primary);
+        box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.20);
+    }
+
+/* ========================================
+   LINKS
+======================================== */
+
+a {
+    text-decoration: none;
+}
+
+    a:hover {
+        color: var(--ht-primary-dark);
+    }
+
+/* ========================================
+   MENU E RODAPÉ
+======================================== */
+
+.navbar-brand {
+    color: var(--ht-primary) !important;
+}
+
+.nav-link:hover {
+    color: var(--ht-primary) !important;
+}
+
+footer {
+    color: var(--ht-muted);
+}
+
+
+/* ========================================
+   COMPONENTES HOMETASK
+======================================== */
+
+.ht-title {
+    color: var(--ht-primary);
+}
+
+.ht-btn-primary {
+    background-color: var(--ht-primary);
+    border: 1px solid var(--ht-primary);
+    color: #ffffff;
+}
+
+    .ht-btn-primary:hover {
+        background-color: var(--ht-primary-dark);
+        border-color: var(--ht-primary-dark);
+        color: #ffffff;
+    }
+
+.ht-btn-outline {
+    background-color: transparent;
+    border: 1px solid var(--ht-primary);
+    color: var(--ht-primary);
+}
+
+    .ht-btn-outline:hover {
+        background-color: var(--ht-primary);
+        color: #ffffff;
+    }
+
+.ht-table-header th {
+    background-color: var(--ht-primary-light);
+    color: var(--ht-text);
+    font-weight: 600;
+    vertical-align: middle;
+    border-color: var(--ht-border);
 }

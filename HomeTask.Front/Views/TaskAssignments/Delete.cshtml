@@ -5,39 +5,60 @@
 }
 
 <div class="container mt-4">
-    <h2>Excluir atribuição</h2>
 
-    <p>Tem certeza de que deseja excluir esta atribuição?</p>
+    <div class="mb-4">
+        <h1 class="ht-title">Excluir atribuição</h1>
+        <p class="text-muted mb-0">
+            Confira os dados antes de confirmar a exclusão.
+        </p>
+    </div>
 
-    <dl class="row">
-        <dt class="col-sm-3">Tarefa</dt>
-        <dd class="col-sm-9">@Model.TaskName</dd>
+    <div class="alert alert-warning">
+        <strong>Atenção!</strong>
+        Tem certeza de que deseja excluir esta atribuição?
+        Esta ação não poderá ser desfeita.
+    </div>
 
-        <dt class="col-sm-3">Membro da família</dt>
-        <dd class="col-sm-9">@Model.FamilyMemberName</dd>
+    <div class="card shadow-sm">
+        <div class="card-body">
 
-        <dt class="col-sm-3">Data da atribuição</dt>
-        <dd class="col-sm-9">
-            @Model.AssignedAt.ToString("dd/MM/yyyy HH:mm")
-        </dd>
+            <dl class="row mb-4">
 
-        <dt class="col-sm-3">Data de conclusão</dt>
-        <dd class="col-sm-9">
-            @(Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
-        </dd>
-    </dl>
+                <dt class="col-sm-3">Tarefa</dt>
+                <dd class="col-sm-9">@Model.TaskName</dd>
 
-    <form asp-action="Delete" method="post">
-        @Html.AntiForgeryToken()
+                <dt class="col-sm-3">Membro da família</dt>
+                <dd class="col-sm-9">@Model.FamilyMemberName</dd>
 
-        <input type="hidden" name="id" value="@Model.Id" />
+                <dt class="col-sm-3">Data da atribuição</dt>
+                <dd class="col-sm-9">
+                    @Model.AssignedAt.ToString("dd/MM/yyyy HH:mm")
+                </dd>
 
-        <button type="submit" class="btn btn-danger">
-            Confirmar exclusão
-        </button>
+                <dt class="col-sm-3">Data de conclusão</dt>
+                <dd class="col-sm-9">
+                    @(Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
+                </dd>
 
-        <a asp-action="Index" class="btn btn-secondary">
-            Cancelar
-        </a>
-    </form>
+            </dl>
+
+            <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-danger">
+                        Confirmar exclusão
+                    </button>
+
+                    <a asp-action="Index" class="btn ht-btn-outline">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
 </div>
