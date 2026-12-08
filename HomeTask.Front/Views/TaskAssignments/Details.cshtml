@@ -5,25 +5,42 @@
 }
 
 <div class="container mt-4">
-    <h2>Detalhes da atribuição</h2>
 
-    <dl class="row">
-        <dt class="col-sm-3">Tarefa</dt>
-        <dd class="col-sm-9">@Model.TaskName</dd>
+    <div class="mb-4">
+        <h1 class="ht-title">Detalhes da atribuição</h1>
+        <p class="text-muted mb-0">
+            Consulte as informações da tarefa e do membro responsável.
+        </p>
+    </div>
 
-        <dt class="col-sm-3">Membro da família</dt>
-        <dd class="col-sm-9">@Model.FamilyMemberName</dd>
+    <div class="card shadow-sm">
+        <div class="card-body">
 
-        <dt class="col-sm-3">Data da atribuição</dt>
-        <dd class="col-sm-9">
-            @Model.AssignedAt.ToString("dd/MM/yyyy HH:mm")
-        </dd>
+            <dl class="row mb-4">
 
-        <dt class="col-sm-3">Data de conclusão</dt>
-        <dd class="col-sm-9">
-            @(Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
-        </dd>
-    </dl>
+                <dt class="col-sm-3">Tarefa</dt>
+                <dd class="col-sm-9">@Model.TaskName</dd>
 
-    <a asp-action="Index" class="btn btn-secondary">Voltar</a>
+                <dt class="col-sm-3">Membro da família</dt>
+                <dd class="col-sm-9">@Model.FamilyMemberName</dd>
+
+                <dt class="col-sm-3">Data da atribuição</dt>
+                <dd class="col-sm-9">
+                    @Model.AssignedAt.ToString("dd/MM/yyyy HH:mm")
+                </dd>
+
+                <dt class="col-sm-3">Data de conclusão</dt>
+                <dd class="col-sm-9">
+                    @(Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
+                </dd>
+
+            </dl>
+
+            <a asp-action="Index" class="btn ht-btn-outline">
+                Voltar
+            </a>
+
+        </div>
+    </div>
+
 </div>

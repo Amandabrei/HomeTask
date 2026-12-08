@@ -1,4 +1,5 @@
-﻿using HomeTask.Front.Models.FamilyMembers;
+﻿
+using HomeTask.Front.Models.FamilyMembers;
 using HomeTask.Front.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,6 +20,39 @@ public class FamilyMembersController : Controller
         var familyMembers = await _familyMemberApiService.GetAllAsync();
 
         return View(familyMembers);
+    }
+
+    [HttpGet]
+    public IActionResult Create()
+    {
+        return View(new FamilyMemberCreateModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(FamilyMemberCreateModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        try
+        {
+            await _familyMemberApiService.CreateAsync(model);
+
+            TempData["Success"] = "Familiar cadastrado com sucesso!";
+
+            return RedirectToAction(nameof(Index));
+        }
+        catch (HttpRequestException)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "Não foi possível cadastrar o familiar. Verifique os dados e tente novamente.");
+
+            return View(model);
+        }
     }
 
     [HttpGet]
@@ -115,6 +149,3 @@ public class FamilyMembersController : Controller
         }
     }
 }
-
-
-

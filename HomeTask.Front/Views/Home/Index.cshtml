@@ -1,8 +1,91 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Início";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="container py-5">
+
+    <div class="text-center mb-5">
+        <h1 class="display-5 fw-bold text-success">
+            Bem-vindo ao HomeTask!
+        </h1>
+
+        <p class="lead text-muted">
+            Organize sua família. Simplifique suas tarefas.
+        </p>
+
+        <p class="text-secondary">
+            Gerencie os membros da família, organize atividades e acompanhe suas atribuições em um só lugar.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body text-center p-4">
+                    <div class="display-4 mb-3">👨‍👩‍👧‍👦</div>
+
+                    <h4 class="card-title text-success">
+                        Família
+                    </h4>
+
+                    <p class="card-text text-muted">
+                        Cadastre e gerencie os membros da sua família.
+                    </p>
+
+                    <a asp-controller="FamilyMembers"
+                       asp-action="Index"
+                       class="btn btn-success w-100">
+                        Gerenciar membros
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body text-center p-4">
+                    <div class="display-4 mb-3">📋</div>
+
+                    <h4 class="card-title text-success">
+                        Tarefas
+                    </h4>
+
+                    <p class="card-text text-muted">
+                        Organize as atividades e acompanhe as tarefas cadastradas.
+                    </p>
+
+                    <a asp-controller="TaskList"
+                       asp-action="Index"
+                       class="btn btn-success w-100">
+                        Gerenciar tarefas
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body text-center p-4">
+                    <div class="display-4 mb-3">✅</div>
+
+                    <h4 class="card-title text-success">
+                        Atribuições
+                    </h4>
+
+                    <p class="card-text text-muted">
+                        Distribua tarefas entre os membros da família.
+                    </p>
+
+                    <a asp-controller="TaskAssignments"
+                       asp-action="Index"
+                       class="btn btn-success w-100">
+                        Gerenciar atribuições
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
 </div>
