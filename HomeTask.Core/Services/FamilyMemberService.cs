@@ -1,4 +1,5 @@
 ﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Core.DTOs.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;
@@ -21,94 +22,119 @@ namespace HomeTask.HomeTask.Core.Services
         public async Task<IEnumerable<FamilyMember>> GetAllAsync()
         {
             _logger.LogInformation(
-                "Iniciando consulta de todos os integrantes da família.");
+                "Iniciando consulta de todos os membros da família.");
 
-            try
+            var members = await _familyMemberRepository.GetAllAsync();
+
+            _logger.LogInformation(
+                "Consulta de membros concluída.");
+
+            return members;
+        }
+
+        public async Task<PagedResponse<FamilyMember>>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter)
+        {
+            if (page < 1)
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta de todos os integrantes.");
-
-                var familyMembers = (
-                    await _familyMemberRepository.GetAllAsync()
-                ).ToList();
-
-                _logger.LogInformation(
-                    "Saída do repositório: consulta concluída. Total de integrantes encontrados: {Total}",
-                    familyMembers.Count);
-
-                return familyMembers;
+                throw new ArgumentException(
+                    "A página precisa ser maior que zero.");
             }
-            catch (Exception exception)
+
+            if (pageSize < 1 || pageSize > 100)
             {
-                _logger.LogError(
-                    exception,
-                    "Erro ao consultar todos os integrantes da família.");
-
-                throw;
+                throw new ArgumentException(
+                    "O tamanho da página deve ser entre 1 e 100.");
             }
+
+            var allowedSortFields = new[]
+            {
+                "Name",
+                "Email",
+                "Whatsapp",
+                "CreatedAt",
+                "IsActive"
+            };
+
+            if (!allowedSortFields.Contains(
+                sortBy,
+                StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "Campo de ordenação inválido.");
+            }
+
+            if (!sortDirection.Equals(
+                "asc",
+                StringComparison.OrdinalIgnoreCase) &&
+                !sortDirection.Equals(
+                    "desc",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "A ordenação deve ser 'asc' ou 'desc'.");
+            }
+
+            var (members, totalRecords) =
+                await _familyMemberRepository.GetPagedAsync(
+                    page,
+                    pageSize,
+                    sortBy,
+                    sortDirection,
+                    filter);
+
+            var totalPages = (int)Math.Ceiling(
+                (double)totalRecords / pageSize);
+
+            _logger.LogInformation(
+                "Consulta paginada de membros concluída. Página: {Page}, Total de registros: {TotalRecords}",
+                page,
+                totalRecords);
+
+            return new PagedResponse<FamilyMember>
+            {
+                Page = page,
+                PageSize = pageSize,
+                TotalRecords = totalRecords,
+                TotalPages = totalPages,
+                Data = members.ToList()
+            };
         }
 
         public async Task<FamilyMember?> GetByIdAsync(Guid id)
         {
             _logger.LogInformation(
-                "Iniciando consulta de integrante. ID: {FamilyMemberId}",
+                "Consultando membro da família. ID: {FamilyMemberId}",
                 id);
 
-            try
-            {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta de integrante {FamilyMemberId}.",
-                    id);
-
-                var familyMember =
-                    await _familyMemberRepository.GetByIdAsync(id);
-
-                _logger.LogInformation(
-                    "Saída do repositório: consulta concluída. ID: {FamilyMemberId}. Encontrado: {Found}",
-                    id,
-                    familyMember != null);
-
-                return familyMember;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(
-                    exception,
-                    "Erro ao consultar integrante. ID: {FamilyMemberId}",
-                    id);
-
-                throw;
-            }
+            return await _familyMemberRepository.GetByIdAsync(id);
         }
 
         public async Task AddAsync(FamilyMember familyMember)
         {
-            _logger.LogInformation(
-                "Iniciando cadastro de integrante da família.");
-
             try
             {
+                _logger.LogInformation(
+                    "Iniciando cadastro de membro da família.");
+
                 ValidateName(familyMember.Name);
 
                 familyMember.Email = await ValidateEmailAsync(
                     familyMember.Email);
 
-                _logger.LogDebug(
-                    "Entrando no repositório: cadastro de integrante.");
+                familyMember.Whatsapp = await ValidateWhatsappAsync(
+                    familyMember.Whatsapp);
 
                 await _familyMemberRepository.AddAsync(familyMember);
 
                 _logger.LogInformation(
-                    "Saída do repositório: integrante cadastrado com sucesso. ID: {FamilyMemberId}",
+                    "Membro da família cadastrado com sucesso. ID: {FamilyMemberId}",
                     familyMember.Id);
-            }
-            catch (ArgumentException exception)
-            {
-                _logger.LogWarning(
-                    exception,
-                    "Cadastro não realizado devido a dados inválidos.");
-
-                throw;
             }
             catch (DuplicateEmailException exception)
             {
@@ -118,11 +144,27 @@ namespace HomeTask.HomeTask.Core.Services
 
                 throw;
             }
+            catch (DuplicateWhatsappException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Cadastro não realizado: WhatsApp duplicado.");
+
+                throw;
+            }
+            catch (ArgumentException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Cadastro não realizado: dados inválidos.");
+
+                throw;
+            }
             catch (Exception exception)
             {
                 _logger.LogError(
                     exception,
-                    "Erro inesperado ao cadastrar integrante da família.");
+                    "Erro ao cadastrar membro da família.");
 
                 throw;
             }
@@ -130,36 +172,27 @@ namespace HomeTask.HomeTask.Core.Services
 
         public async Task UpdateAsync(FamilyMember familyMember)
         {
-            _logger.LogInformation(
-                "Iniciando atualização de integrante. ID: {FamilyMemberId}",
-                familyMember.Id);
-
             try
             {
+                _logger.LogInformation(
+                    "Iniciando atualização de membro da família. ID: {FamilyMemberId}",
+                    familyMember.Id);
+
                 ValidateName(familyMember.Name);
+
+                familyMember.Whatsapp = await ValidateWhatsappAsync(
+                    familyMember.Whatsapp,
+                    familyMember.Id);
 
                 familyMember.Email = await ValidateEmailAsync(
                     familyMember.Email,
                     familyMember.Id);
 
-                _logger.LogDebug(
-                    "Entrando no repositório: atualização de integrante {FamilyMemberId}.",
-                    familyMember.Id);
-
                 await _familyMemberRepository.UpdateAsync(familyMember);
 
                 _logger.LogInformation(
-                    "Saída do repositório: integrante atualizado com sucesso. ID: {FamilyMemberId}",
+                    "Membro da família atualizado com sucesso. ID: {FamilyMemberId}",
                     familyMember.Id);
-            }
-            catch (ArgumentException exception)
-            {
-                _logger.LogWarning(
-                    exception,
-                    "Atualização não realizada devido a dados inválidos. ID: {FamilyMemberId}",
-                    familyMember.Id);
-
-                throw;
             }
             catch (DuplicateEmailException exception)
             {
@@ -170,11 +203,29 @@ namespace HomeTask.HomeTask.Core.Services
 
                 throw;
             }
+            catch (DuplicateWhatsappException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Atualização não realizada: WhatsApp duplicado. ID: {FamilyMemberId}",
+                    familyMember.Id);
+
+                throw;
+            }
+            catch (ArgumentException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Atualização não realizada: dados inválidos. ID: {FamilyMemberId}",
+                    familyMember.Id);
+
+                throw;
+            }
             catch (Exception exception)
             {
                 _logger.LogError(
                     exception,
-                    "Erro inesperado ao atualizar integrante. ID: {FamilyMemberId}",
+                    "Erro ao atualizar membro da família. ID: {FamilyMemberId}",
                     familyMember.Id);
 
                 throw;
@@ -184,117 +235,113 @@ namespace HomeTask.HomeTask.Core.Services
         public async Task DeleteAsync(Guid id)
         {
             _logger.LogInformation(
-                "Iniciando exclusão de integrante. ID: {FamilyMemberId}",
+                "Iniciando exclusão de membro da família. ID: {FamilyMemberId}",
                 id);
 
-            try
-            {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta do integrante antes da exclusão. ID: {FamilyMemberId}",
-                    id);
+            await _familyMemberRepository.DeleteAsync(id);
 
-                var familyMember =
-                    await _familyMemberRepository.GetByIdAsync(id);
-
-                if (familyMember == null)
-                {
-                    _logger.LogWarning(
-                        "Exclusão não realizada: integrante não encontrado. ID: {FamilyMemberId}",
-                        id);
-
-                    throw new KeyNotFoundException(
-                        "Integrante não encontrado.");
-                }
-
-                _logger.LogDebug(
-                    "Entrando no repositório: exclusão de integrante {FamilyMemberId}.",
-                    id);
-
-                await _familyMemberRepository.DeleteAsync(id);
-
-                _logger.LogInformation(
-                    "Saída do repositório: integrante excluído com sucesso. ID: {FamilyMemberId}",
-                    id);
-            }
-            catch (KeyNotFoundException)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(
-                    exception,
-                    "Erro inesperado ao excluir integrante. ID: {FamilyMemberId}",
-                    id);
-
-                throw;
-            }
+            _logger.LogInformation(
+                "Exclusão de membro concluída. ID: {FamilyMemberId}",
+                id);
         }
 
-        private static void ValidateName(string name)
+        private static void ValidateName(string? name)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
                 throw new ArgumentException(
                     "O nome é obrigatório.");
             }
+
+            if (name.Trim().Length < 2)
+            {
+                throw new ArgumentException(
+                    "O nome deve possuir pelo menos 2 caracteres.");
+            }
         }
 
-        private async Task<string> ValidateEmailAsync(
+        private async Task<string?> ValidateEmailAsync(
             string? email,
             Guid? currentMemberId = null)
         {
             if (string.IsNullOrWhiteSpace(email))
             {
-                throw new ArgumentException(
-                    "O e-mail é obrigatório.");
+                return null;
             }
 
-            var normalizedEmail = email.Trim().ToLowerInvariant();
+            email = email.Trim().ToLowerInvariant();
 
-            const string emailPattern =
-                @"^[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$";
-
-            var atIndex = normalizedEmail.LastIndexOf('@');
-
-            if (normalizedEmail.Length > 254 ||
-                atIndex > 64 ||
-                !Regex.IsMatch(
-                    normalizedEmail,
-                    emailPattern,
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            if (!Regex.IsMatch(
+                email,
+                @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
             {
                 throw new ArgumentException(
-                    "O formato do e-mail é inválido.");
+                    "O e-mail informado é inválido.");
+            }
+
+            var existingMember =
+                await _familyMemberRepository.GetByEmailAsync(email);
+
+            if (existingMember != null &&
+                existingMember.Id != currentMemberId)
+            {
+                throw new DuplicateEmailException(
+                    "Este e-mail já está cadastrado para outro integrante.");
+            }
+
+            return email;
+        }
+
+        private async Task<string> ValidateWhatsappAsync(
+            string? whatsapp,
+            Guid? currentMemberId = null)
+        {
+            if (string.IsNullOrWhiteSpace(whatsapp))
+            {
+                throw new ArgumentException(
+                    "O WhatsApp é obrigatório.");
+            }
+
+            var normalizedWhatsapp = Regex.Replace(
+                whatsapp.Trim(),
+                @"[\s()+-]",
+                "");
+
+            if (!Regex.IsMatch(
+                normalizedWhatsapp,
+                @"^\d{10,15}$"))
+            {
+                throw new ArgumentException(
+                    "O número de WhatsApp deve conter entre 10 e 15 dígitos, incluindo o código do país.");
             }
 
             try
             {
                 _logger.LogDebug(
-                    "Entrando no repositório: consulta para verificar duplicidade de e-mail.");
+                    "Entrando no repositório: consulta para verificar duplicidade de WhatsApp.");
 
                 var existingMember =
-                    await _familyMemberRepository.GetByEmailAsync(
-                        normalizedEmail);
+                    await _familyMemberRepository.GetByWhatsappAsync(
+                        normalizedWhatsapp);
 
                 _logger.LogDebug(
-                    "Saída do repositório: consulta de duplicidade concluída. Encontrado: {Found}",
+                    "Saída do repositório: consulta de duplicidade de WhatsApp concluída. Encontrado: {Found}",
                     existingMember != null);
 
                 if (existingMember != null &&
                     existingMember.Id != currentMemberId)
                 {
                     _logger.LogWarning(
-                        "Tentativa de cadastro ou atualização com e-mail já existente. ID atual: {FamilyMemberId}",
+                        "Tentativa de cadastro ou atualização com WhatsApp já existente. ID atual: {FamilyMemberId}",
                         currentMemberId);
 
-                    throw new DuplicateEmailException(
-                        "Este e-mail já está cadastrado para outro integrante.");
+                    throw new DuplicateWhatsappException(
+                        "Este WhatsApp já está cadastrado para outro integrante.");
                 }
 
-                return normalizedEmail;
+                return normalizedWhatsapp;
             }
-            catch (DuplicateEmailException)
+            catch (DuplicateWhatsappException)
             {
                 throw;
             }
@@ -302,17 +349,26 @@ namespace HomeTask.HomeTask.Core.Services
             {
                 _logger.LogError(
                     exception,
-                    "Erro ao consultar e-mail no repositório durante a validação.");
+                    "Erro ao consultar WhatsApp no repositório durante a validação.");
 
                 throw;
             }
         }
-    }
 
-    public class DuplicateEmailException : Exception
-    {
-        public DuplicateEmailException(string message) : base(message)
+        public class DuplicateEmailException : Exception
         {
+            public DuplicateEmailException(string message)
+                : base(message)
+            {
+            }
+        }
+
+        public class DuplicateWhatsappException : Exception
+        {
+            public DuplicateWhatsappException(string message)
+                : base(message)
+            {
+            }
         }
     }
 }

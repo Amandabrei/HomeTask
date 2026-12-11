@@ -1,7 +1,12 @@
-﻿@model List<HomeTask.Front.Models.FamilyMembers.FamilyMemberResponseModel>
+﻿@model HomeTask.Front.Models.PagedResponseModel<HomeTask.Front.Models.FamilyMembers.FamilyMemberResponseModel>
 
 @{
     ViewData["Title"] = "Membros da Família";
+
+    var filter = (string?)ViewData["Filter"] ?? string.Empty;
+    var sortBy = (string?)ViewData["SortBy"] ?? "Name";
+    var sortDirection = (string?)ViewData["SortDirection"] ?? "asc";
+    var pageSize = (int)(ViewData["PageSize"] ?? 10);
 }
 
 <div class="container mt-4">
@@ -21,60 +26,296 @@
         </a>
     </div>
 
-    @if (Model == null || !Model.Any())
+    @if (Model == null || Model.TotalRecords == 0)
     {
         <div class="alert alert-info">
-            Nenhum membro da família cadastrado.
+            Nenhum membro da família encontrado.
         </div>
     }
     else
     {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <form asp-controller="FamilyMembers"
+                      asp-action="Index"
+                      method="get">
+
+                    <div class="row align-items-end g-3">
+                        <div class="col-md-8">
+                            <label for="filter" class="form-label">
+                                Buscar membro da família
+                            </label>
+
+                            <input type="text"
+                                   id="filter"
+                                   name="filter"
+                                   value="@filter"
+                                   class="form-control"
+                                   placeholder="Digite o nome do membro..." />
+                        </div>
+
+                        <input type="hidden" name="page" value="1" />
+                        <input type="hidden" name="pageSize" value="@pageSize" />
+                        <input type="hidden" name="sortBy" value="@sortBy" />
+                        <input type="hidden" name="sortDirection" value="@sortDirection" />
+
+                        <div class="col-md-4 d-flex gap-2">
+                            <button type="submit"
+                                    class="btn btn-outline-info btn-sm"
+                                    title="Buscar"
+                                    aria-label="Buscar">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="18"
+                                     height="18"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                                </svg>
+                            </button>
+
+                            <a asp-action="Index"
+                               class="btn btn-outline-secondary btn-sm"
+                               title="Limpar filtros"
+                               aria-label="Limpar filtros">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="18"
+                                     height="18"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path d="M2.5 2.5a.5.5 0 0 1 .7 0L8 7.293l4.8-4.793a.5.5 0 0 1 .7.7L8.707 8l4.793 4.8a.5.5 0 0 1-.7.7L8 8.707l-4.8 4.793a.5.5 0 0 1-.7-.7L7.293 8 2.5 3.2a.5.5 0 0 1 0-.7z" />
+                                </svg>
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div class="table-responsive">
-            <table class="table table-striped table-bordered table-hover align-middle">
+            <table class="table table-striped table-bordered table-hover align-middle ht-table">
+
+
                 <thead class="ht-table-header">
                     <tr>
-                        <th>Nome</th>
-                        <th>E-mail</th>
-                        <th>Data de Cadastro</th>
-                        <th>Ativo</th>
-                        <th>Ações</th>
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="Name"
+                               asp-route-sortDirection="@(sortBy == "Name" && sortDirection == "asc" ? "desc" : "asc")">
+                                Nome
+                                <span class="ms-1">
+                                    @(sortBy == "Name" ? (sortDirection == "asc" ? "↑" : "↓") : "↕")
+                                </span>
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="Email"
+                               asp-route-sortDirection="@(sortBy == "Email" && sortDirection == "asc" ? "desc" : "asc")">
+                                E-mail
+                                <span class="ms-1">
+                                    @(sortBy == "Email" ? (sortDirection == "asc" ? "↑" : "↓") : "↕")
+                                </span>
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="Whatsapp"
+                               asp-route-sortDirection="@(sortBy == "Whatsapp" && sortDirection == "asc" ? "desc" : "asc")">
+                                WhatsApp
+                                <span class="ms-1">
+                                    @(sortBy == "Whatsapp" ? (sortDirection == "asc" ? "↑" : "↓") : "↕")
+                                </span>
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="CreatedAt"
+                               asp-route-sortDirection="@(sortBy == "CreatedAt" && sortDirection == "asc" ? "desc" : "asc")">
+                                Data de Cadastro
+                                <span class="ms-1">
+                                    @(sortBy == "CreatedAt" ? (sortDirection == "asc" ? "↑" : "↓") : "↕")
+                                </span>
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="IsActive"
+                               asp-route-sortDirection="@(sortBy == "IsActive" && sortDirection == "asc" ? "desc" : "asc")">
+                                Ativo
+                                <span class="ms-1">
+                                    @(sortBy == "IsActive" ? (sortDirection == "asc" ? "↑" : "↓") : "↕")
+                                </span>
+                            </a>
+                        </th>
+
+                        <th class="text-center">Ações</th>
                     </tr>
                 </thead>
 
+
                 <tbody>
-                    @foreach (var member in Model)
+                    @foreach (var member in Model.Data)
                     {
                         <tr>
                             <td>@member.Name</td>
                             <td>@(member.Email ?? "-")</td>
+                            <td>@member.Whatsapp</td>
                             <td>@member.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td>@(member.IsActive ? "Sim" : "Não")</td>
 
-                            <td>
-                                <div class="d-flex flex-wrap gap-1">
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+
                                     <a asp-action="Details"
                                        asp-route-id="@member.Id"
-                                       class="btn btn-info btn-sm">
-                                        Detalhes
+                                       class="btn btn-outline-info btn-sm"
+                                       title="Detalhes"
+                                       aria-label="Detalhes">
+
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Edit"
                                        asp-route-id="@member.Id"
-                                       class="btn btn-warning btn-sm">
-                                        Editar
+                                       class="btn btn-outline-warning btn-sm"
+                                       title="Editar"
+                                       aria-label="Editar">
+
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10A.5.5 0 0 1 5.5 14H2a.5.5 0 0 1-.5-.5V10a.5.5 0 0 1 .146-.354zM11.207 2 14 4.793 14.793 4 12 1.207zM13 5.793 10.207 3 3 10.207V13h2.793z" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Delete"
                                        asp-route-id="@member.Id"
-                                       class="btn btn-danger btn-sm">
-                                        Excluir
+                                       class="btn btn-outline-danger btn-sm"
+                                       title="Excluir"
+                                       aria-label="Excluir">
+
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1 0-2H5V1.5A1.5 1.5 0 0 1 6.5 0h3A1.5 1.5 0 0 1 11 1.5V2h2.5a1 1 0 0 1 1 1M6 2h4v-.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5zM4 4v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4z" />
+                                        </svg>
                                     </a>
+
                                 </div>
                             </td>
                         </tr>
                     }
                 </tbody>
+
             </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pb-2 gap-3">
+
+            <span class="text-muted mb-0">
+                Total de registros: @Model.TotalRecords
+                | Página @Model.Page de @Model.TotalPages
+            </span>
+
+            <nav aria-label="Paginação de membros da família">
+                <ul class="pagination mb-0">
+
+                    @if (Model.Page > 1)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(Model.Page - 1)"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="@sortBy"
+                               asp-route-sortDirection="@sortDirection"
+                               aria-label="Página anterior"
+                               title="Anterior">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="18"
+                                     height="18"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd"
+                                          d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0" />
+                                </svg>
+                            </a>
+                        </li>
+                    }
+
+                    @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                    {
+                        <li class="page-item @(pageNumber == Model.Page ? "active" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@pageNumber"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="@sortBy"
+                               asp-route-sortDirection="@sortDirection">
+                                @pageNumber
+                            </a>
+                        </li>
+                    }
+
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(Model.Page + 1)"
+                               asp-route-pageSize="@pageSize"
+                               asp-route-filter="@filter"
+                               asp-route-sortBy="@sortBy"
+                               asp-route-sortDirection="@sortDirection"
+                               aria-label="Próxima página"
+                               title="Próxima">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="18"
+                                     height="18"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd"
+                                          d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 .708 0l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708" />
+                                </svg>
+                            </a>
+                        </li>
+                    }
+
+                </ul>
+            </nav>
+
         </div>
     }
 

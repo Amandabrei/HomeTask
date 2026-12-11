@@ -14,11 +14,13 @@ public class TaskAssignmentControllerTests
     private readonly InMemoryTaskRepository _taskRepository = new();
     private readonly InMemoryFamilyMemberRepository _memberRepository = new();
 
-    private TaskAssignmentController CreateController() => new(new TaskAssignmentService(
-        _assignmentRepository,
-        _taskRepository,
-        _memberRepository,
-        NullLogger<TaskAssignmentService>.Instance));
+    private TaskAssignmentController CreateController() => new(
+        new TaskAssignmentService(
+            _assignmentRepository,
+            _taskRepository,
+            _memberRepository,
+            NullLogger<TaskAssignmentService>.Instance),
+        NullLogger<TaskAssignmentController>.Instance);
 
     [Fact]
     public async Task Update_MissingTaskReference_ReturnsNotFoundProblemDetails()
@@ -62,7 +64,7 @@ public class TaskAssignmentControllerTests
     public async Task Update_ValidReferences_ReturnsNoContent()
     {
         var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var assignment = new TaskAssignment(task.Id, member.Id);
         _taskRepository.Tasks.Add(task);
         _memberRepository.Members.Add(member);

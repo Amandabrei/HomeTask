@@ -30,6 +30,18 @@
     }
     else
     {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <label for="searchTask" class="form-label">
+                    Buscar tarefa
+                </label>
+                <input type="text"
+                       id="searchTask"
+                       class="form-control"
+                       placeholder="Digite o nome da tarefa..." />
+            </div>
+        </div>
+
         <div class="table-responsive">
             <table class="table table-striped table-bordered table-hover align-middle">
 
@@ -41,40 +53,58 @@
                         <th>Prazo</th>
                         <th>Status</th>
                         <th>Ativa</th>
-                        <th>Ações</th>
+                        <th class="text-center">Ações</th>
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody id="tasksTable">
                     @foreach (var task in Model)
                     {
-                        <tr>
+                        <tr data-name="@task.NameTask">
                             <td class="col-sm-2">@task.NameTask</td>
-                            <td class="col-sm-3">@task.Description</td>
+                            <td class="col-sm-4">@task.Description</td>
                             <td class="col-sm-1">@task.CreatedAt.ToString("dd/MM/yyyy")</td>
                             <td class="col-sm-1">@task.DueDate.ToString("dd/MM/yyyy")</td>
                             <td class="col-sm-1">@task.Status</td>
                             <td class="col-sm-1">@(task.IsActive ? "Sim" : "Não")</td>
 
-                                <td class="col-sm-3">
-                                <div class="d-flex flex-wrap gap-1 mb-2">
+                            <td class="col-sm-2">
+                                <div class="d-flex justify-content-center gap-2 mb-2">
+
                                     <a asp-action="Details"
                                        asp-route-id="@task.Id"
-                                       class="btn btn-info btn-sm">
-                                        Detalhes
+                                       class="btn btn-outline-info btn-sm"
+                                       title="Detalhes"
+                                       aria-label="Detalhes">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                             fill="currentColor" viewBox="0 0 16 16">
+                                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Edit"
                                        asp-route-id="@task.Id"
-                                       class="btn btn-warning btn-sm">
-                                        Editar
+                                       class="btn btn-outline-warning btn-sm"
+                                       title="Editar"
+                                       aria-label="Editar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                             fill="currentColor" viewBox="0 0 16 16">
+                                            <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10A.5.5 0 0 1 5.5 14H2a.5.5 0 0 1-.5-.5V10a.5.5 0 0 1 .146-.354zM11.207 2 14 4.793 14.793 4 12 1.207zM13 5.793 10.207 3 3 10.207V13h2.793z" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Delete"
                                        asp-route-id="@task.Id"
-                                       class="btn btn-danger btn-sm">
-                                        Excluir
+                                       class="btn btn-outline-danger btn-sm"
+                                       title="Excluir"
+                                       aria-label="Excluir">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                             fill="currentColor" viewBox="0 0 16 16">
+                                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1 0-2H5V1.5A1.5 1.5 0 0 1 6.5 0h3A1.5 1.5 0 0 1 11 1.5V2h2.5a1 1 0 0 1 1 1M6 2h4v-.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5zM4 4v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4z" />
+                                        </svg>
                                     </a>
+
                                 </div>
 
                                 <form asp-action="UpdateStatus"
@@ -110,7 +140,7 @@
                                     </select>
 
                                     <button type="submit"
-                                            class="btn ht-btn-primary btn-sm">
+                                            class="btn ht-btn-primary btn-sm w-100">
                                         Atualizar status
                                     </button>
 
@@ -121,6 +151,36 @@
                 </tbody>
             </table>
         </div>
+
+        <div id="noTasksFound" class="alert alert-warning d-none">
+            Nenhuma tarefa encontrada para essa pesquisa.
+        </div>
     }
 
 </div>
+
+@section Scripts {
+    <script>
+        const searchTask = document.getElementById("searchTask");
+
+        if (searchTask) {
+            searchTask.addEventListener("input", function() {
+                const search = this.value.toLowerCase().trim();
+                const rows = document.querySelectorAll("#tasksTable tr");
+                let visibleCount = 0;
+
+                rows.forEach(row => {
+                    const name = row.dataset.name.toLowerCase();
+                    const visible = name.includes(search);
+
+                    row.style.display = visible ? "" : "none";
+
+                    if (visible) visibleCount++;
+                });
+
+                document.getElementById("noTasksFound")
+                    .classList.toggle("d-none", visibleCount > 0);
+            });
+        }
+    </script>
+}

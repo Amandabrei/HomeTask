@@ -10,10 +10,22 @@ namespace HomeTask.HomeTask.Core.Interfaces
 
         Task<FamilyMember?> GetByEmailAsync(string email);
 
+        Task<FamilyMember?> GetByWhatsappAsync(string whatsapp);
+
         Task AddAsync(FamilyMember familyMember);
 
         Task UpdateAsync(FamilyMember familyMember);
 
         Task DeleteAsync(Guid id);
+
+        Task<(IEnumerable<FamilyMember> Data, int TotalRecords)>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter);
+
+
     }
 }

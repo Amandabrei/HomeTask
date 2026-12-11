@@ -39,6 +39,8 @@
             </p>
 
             <form asp-action="Delete" method="post">
+                @Html.AntiForgeryToken()
+
                 <input type="hidden" name="id" value="@Model.Id" />
 
                 <div class="d-flex flex-wrap gap-2">

@@ -1,4 +1,5 @@
 using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.DTOs.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 
 namespace HomeTask.Tests.TestDoubles;
@@ -9,9 +10,43 @@ internal sealed class InMemoryFamilyMemberRepository : IFamilyMemberRepository
 
     public Task<IEnumerable<FamilyMember>> GetAllAsync() => Task.FromResult<IEnumerable<FamilyMember>>(Members.ToList());
 
+    public Task<(IEnumerable<FamilyMember> Data, int TotalRecords)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        IEnumerable<FamilyMember> members = Members;
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            var nameFilter = filter.Trim();
+            members = members.Where(member => member.Name.Contains(nameFilter, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var descending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+        var orderedMembers = sortBy.ToLowerInvariant() switch
+        {
+            "name" => descending ? members.OrderByDescending(member => member.Name) : members.OrderBy(member => member.Name),
+            "email" => descending ? members.OrderByDescending(member => member.Email) : members.OrderBy(member => member.Email),
+            "whatsapp" => descending ? members.OrderByDescending(member => member.Whatsapp) : members.OrderBy(member => member.Whatsapp),
+            "createdat" => descending ? members.OrderByDescending(member => member.CreatedAt) : members.OrderBy(member => member.CreatedAt),
+            "isactive" => descending ? members.OrderByDescending(member => member.IsActive) : members.OrderBy(member => member.IsActive),
+            _ => members.OrderBy(member => member.Name)
+        };
+
+        var totalRecords = orderedMembers.Count();
+        var data = orderedMembers.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+        return Task.FromResult<(IEnumerable<FamilyMember> Data, int TotalRecords)>((data, totalRecords));
+    }
+
     public Task<FamilyMember?> GetByIdAsync(Guid id) => Task.FromResult(Members.FirstOrDefault(member => member.Id == id));
 
     public Task<FamilyMember?> GetByEmailAsync(string email) => Task.FromResult(Members.FirstOrDefault(member => member.Email == email));
+
+    public Task<FamilyMember?> GetByWhatsappAsync(string whatsapp) => Task.FromResult(Members.FirstOrDefault(member => member.Whatsapp == whatsapp));
 
     public Task AddAsync(FamilyMember familyMember)
     {
@@ -71,9 +106,75 @@ internal sealed class InMemoryTaskRepository : ITaskRepository
 
 internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentRepository
 {
+    private readonly InMemoryTaskRepository? _taskRepository;
+    private readonly InMemoryFamilyMemberRepository? _familyMemberRepository;
+
+    public InMemoryTaskAssignmentRepository(
+        InMemoryTaskRepository? taskRepository = null,
+        InMemoryFamilyMemberRepository? familyMemberRepository = null)
+    {
+        _taskRepository = taskRepository;
+        _familyMemberRepository = familyMemberRepository;
+    }
+
     public List<TaskAssignment> Assignments { get; } = [];
 
     public Task<IEnumerable<TaskAssignment>> GetAllAsync() => Task.FromResult<IEnumerable<TaskAssignment>>(Assignments.ToList());
+
+    public Task<(IEnumerable<TaskAssignmentPagedItem> Data, int TotalRecords)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        var tasks = _taskRepository?.Tasks ?? [];
+        var familyMembers = _familyMemberRepository?.Members ?? [];
+        IEnumerable<TaskAssignmentPagedItem> items =
+            from assignment in Assignments
+            join task in tasks on assignment.TaskListId equals task.Id
+            join member in familyMembers on assignment.FamilyMemberId equals member.Id
+            select new TaskAssignmentPagedItem
+            {
+                Id = assignment.Id,
+                TaskListId = assignment.TaskListId,
+                FamilyMemberId = assignment.FamilyMemberId,
+                AssignedAt = assignment.AssignedAt,
+                CompletedAt = assignment.CompletedAt,
+                TaskName = task.NameTask,
+                TaskDescription = task.Description,
+                TaskDueDate = task.DueDate,
+                FamilyMemberName = member.Name,
+                FamilyMemberWhatsapp = member.Whatsapp
+            };
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            var search = filter.Trim();
+            items = items.Where(item =>
+                (item.TaskName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.FamilyMemberName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        var totalRecords = items.Count();
+        var descending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+        var orderedItems = sortBy.ToLowerInvariant() switch
+        {
+            "taskname" => descending ? items.OrderByDescending(item => item.TaskName) : items.OrderBy(item => item.TaskName),
+            "familymembername" => descending ? items.OrderByDescending(item => item.FamilyMemberName) : items.OrderBy(item => item.FamilyMemberName),
+            "assignedat" => descending ? items.OrderByDescending(item => item.AssignedAt) : items.OrderBy(item => item.AssignedAt),
+            "completedat" => descending ? items.OrderByDescending(item => item.CompletedAt) : items.OrderBy(item => item.CompletedAt),
+            _ => items.OrderBy(item => item.TaskName)
+        };
+
+        var data = orderedItems
+            .ThenBy(item => item.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        return Task.FromResult<(IEnumerable<TaskAssignmentPagedItem> Data, int TotalRecords)>((data, totalRecords));
+    }
 
     public Task<TaskAssignment?> GetByIdAsync(Guid id) => Task.FromResult(Assignments.FirstOrDefault(assignment => assignment.Id == id));
 

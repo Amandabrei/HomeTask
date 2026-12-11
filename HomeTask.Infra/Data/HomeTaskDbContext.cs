@@ -26,11 +26,18 @@ namespace HomeTask.HomeTask.Infra.Data
                     .IsRequired();
 
                 entity.Property(x => x.Email)
-                    .IsRequired()
+                    .IsRequired(false)
                     .HasMaxLength(254)
                     .UseCollation("NOCASE");
 
                 entity.HasIndex(x => x.Email)
+                    .IsUnique();
+
+                entity.Property(x => x.Whatsapp)
+                    .IsRequired()
+                    .HasMaxLength(15);
+
+                entity.HasIndex(x => x.Whatsapp)
                     .IsUnique();
             });
 

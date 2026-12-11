@@ -1,5 +1,6 @@
 using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Api.Controllers;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Services;
@@ -12,12 +13,14 @@ namespace HomeTask.Tests.Api;
 public class FamilyMemberControllerCrudTests
 {
     private readonly InMemoryFamilyMemberRepository _repository = new();
-    private FamilyMemberController CreateController() => new(new FamilyMemberService(_repository, NullLogger<FamilyMemberService>.Instance));
+    private FamilyMemberController CreateController() => new(
+        new FamilyMemberService(_repository, NullLogger<FamilyMemberService>.Instance),
+        NullLogger<FamilyMemberController>.Instance);
 
     [Fact]
     public async Task GetAll_ReturnsMappedMembers()
     {
-        _repository.Members.Add(new FamilyMember("Ana", "ana@example.com"));
+        _repository.Members.Add(new FamilyMember("Ana", "ana@example.com", "5511999990001"));
 
         var result = Assert.IsType<OkObjectResult>(await CreateController().GetAll());
         var response = Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.FamilyMemberResponse>>(result.Value);
@@ -27,7 +30,7 @@ public class FamilyMemberControllerCrudTests
     [Fact]
     public async Task GetById_ExistingMember_ReturnsMappedMember()
     {
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         _repository.Members.Add(member);
 
         var result = Assert.IsType<OkObjectResult>(await CreateController().GetById(member.Id));
@@ -38,12 +41,12 @@ public class FamilyMemberControllerCrudTests
     [Fact]
     public async Task Update_ExistingMember_ReturnsNoContentAndPersistsChanges()
     {
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         _repository.Members.Add(member);
 
-        var result = await CreateController().Update(member.Id, new FamilyMemberUpdateRequest { Name = "Ana Maria", Email = " ANA.MARIA@EXAMPLE.COM " });
+        var result = await CreateController().Update(member.Id, new FamilyMemberUpdateRequest { Name = "Ana Maria", Email = " ANA.MARIA@EXAMPLE.COM ", Whatsapp = "5511999990001" });
 
-        Assert.IsType<NoContentResult>(result);
+        Assert.IsType<OkObjectResult>(result);
         Assert.Equal("Ana Maria", member.Name);
         Assert.Equal("ana.maria@example.com", member.Email);
     }
@@ -51,15 +54,15 @@ public class FamilyMemberControllerCrudTests
     [Fact]
     public async Task Update_MissingMember_ReturnsNotFound()
     {
-        var result = await CreateController().Update(Guid.NewGuid(), new FamilyMemberUpdateRequest { Name = "Ana", Email = "ana@example.com" });
+        var result = await CreateController().Update(Guid.NewGuid(), new FamilyMemberUpdateRequest { Name = "Ana", Email = "ana@example.com", Whatsapp = "5511999990001" });
 
-        Assert.IsType<NotFoundObjectResult>(result);
+        Assert.IsType<NotFoundResult>(result);
     }
 
     [Fact]
     public async Task Delete_ExistingMember_ReturnsNoContentAndRemovesMember()
     {
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         _repository.Members.Add(member);
 
         var result = await CreateController().Delete(member.Id);
@@ -157,11 +160,13 @@ public class TaskAssignmentControllerCrudTests
     private readonly InMemoryTaskRepository _taskRepository = new();
     private readonly InMemoryFamilyMemberRepository _memberRepository = new();
 
-    private TaskAssignmentController CreateController() => new(new TaskAssignmentService(
-        _assignmentRepository,
-        _taskRepository,
-        _memberRepository,
-        NullLogger<TaskAssignmentService>.Instance));
+    private TaskAssignmentController CreateController() => new(
+        new TaskAssignmentService(
+            _assignmentRepository,
+            _taskRepository,
+            _memberRepository,
+            NullLogger<TaskAssignmentService>.Instance),
+        NullLogger<TaskAssignmentController>.Instance);
 
     [Fact]
     public async Task GetAll_ReturnsMappedAssignments()
@@ -265,7 +270,7 @@ public class TaskAssignmentControllerCrudTests
     private TaskAssignment AddValidAssignment()
     {
         var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var assignment = new TaskAssignment(task.Id, member.Id);
         _taskRepository.Tasks.Add(task);
         _memberRepository.Members.Add(member);

@@ -1,5 +1,6 @@
 ﻿using System.Net.Http.Json;
 using HomeTask.Front.Models.FamilyMembers;
+using HomeTask.Front.Models;
 
 namespace HomeTask.Front.Services;
 
@@ -16,6 +17,30 @@ public class FamilyMemberApiService
     {
         return await _httpClient.GetFromJsonAsync<List<FamilyMemberResponseModel>>(
             "api/FamilyMember") ?? [];
+    }
+
+    public async Task<PagedResponseModel<FamilyMemberResponseModel>> GetPagedAsync(
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        var url =
+            $"api/FamilyMember/paged" +
+            $"?page={page}" +
+            $"&pageSize={pageSize}" +
+            $"&sortBy={Uri.EscapeDataString(sortBy)}" +
+            $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            url += $"&filter={Uri.EscapeDataString(filter)}";
+        }
+
+        return await _httpClient.GetFromJsonAsync<
+            PagedResponseModel<FamilyMemberResponseModel>>(url)
+            ?? new PagedResponseModel<FamilyMemberResponseModel>();
     }
 
     public async Task<FamilyMemberResponseModel?> GetByIdAsync(Guid id)
