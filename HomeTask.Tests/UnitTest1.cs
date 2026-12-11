@@ -10,12 +10,13 @@ public class EntityTests
     {
         var before = DateTime.UtcNow;
 
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
 
         var after = DateTime.UtcNow;
         Assert.NotEqual(Guid.Empty, member.Id);
         Assert.Equal("Ana", member.Name);
         Assert.Equal("ana@example.com", member.Email);
+        Assert.Equal("5511999990001", member.Whatsapp);
         Assert.InRange(member.CreatedAt, before, after);
         Assert.True(member.IsActive);
     }

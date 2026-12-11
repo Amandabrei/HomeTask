@@ -14,7 +14,7 @@ public class TaskAssignmentRepositoryTests
         var memberRepository = new FamilyMemberRepository(database.Context);
         var repository = new TaskAssignmentRepository(database.Context);
         var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         await taskRepository.AddAsync(task);
         await memberRepository.AddAsync(member);
         var assignment = new TaskAssignment(task.Id, member.Id);
@@ -27,7 +27,7 @@ public class TaskAssignmentRepositoryTests
         Assert.Contains((await repository.GetByFamilyMemberIdAsync(member.Id)), saved => saved.Id == assignment.Id);
 
         var replacementTask = new TaskList("Arrumar sala", null, DateTime.UtcNow.AddDays(2));
-        var replacementMember = new FamilyMember("Bia", "bia@example.com");
+        var replacementMember = new FamilyMember("Bia", "bia@example.com", "5511999990002");
         await taskRepository.AddAsync(replacementTask);
         await memberRepository.AddAsync(replacementMember);
         assignment.TaskListId = replacementTask.Id;
@@ -44,6 +44,57 @@ public class TaskAssignmentRepositoryTests
         await repository.DeleteAsync(assignment.Id);
 
         Assert.Null(await repository.GetByIdAsync(assignment.Id));
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_FiltersByRelatedNamesAndSortsBeforePagination()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var taskRepository = new TaskRepository(database.Context);
+        var memberRepository = new FamilyMemberRepository(database.Context);
+        var repository = new TaskAssignmentRepository(database.Context);
+        var laundryTask = new TaskList("Laundry", "Wash clothes", DateTime.UtcNow.AddDays(1));
+        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateTime.UtcNow.AddDays(2));
+        var ana = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        var bia = new FamilyMember("Bia", "bia@example.com", "5511999990002");
+        await taskRepository.AddAsync(laundryTask);
+        await taskRepository.AddAsync(kitchenTask);
+        await memberRepository.AddAsync(ana);
+        await memberRepository.AddAsync(bia);
+
+        var laundryAssignment = new TaskAssignment(laundryTask.Id, bia.Id)
+        {
+            AssignedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+        var anaAssignment = new TaskAssignment(kitchenTask.Id, ana.Id)
+        {
+            AssignedAt = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+            CompletedAt = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc)
+        };
+        var unrelatedAssignment = new TaskAssignment(kitchenTask.Id, bia.Id)
+        {
+            AssignedAt = new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc)
+        };
+        await repository.AddAsync(laundryAssignment);
+        await repository.AddAsync(anaAssignment);
+        await repository.AddAsync(unrelatedAssignment);
+
+        var taskNameMatch = await repository.GetPagedAsync(1, 10, "TaskName", "asc", "laund");
+        var memberNameMatch = await repository.GetPagedAsync(1, 10, "TaskName", "asc", "ANA");
+        var paged = await repository.GetPagedAsync(1, 1, "AssignedAt", "desc", null);
+
+        var taskMatch = Assert.Single(taskNameMatch.Data);
+        Assert.Equal(laundryAssignment.Id, taskMatch.Id);
+        Assert.Equal("Laundry", taskMatch.TaskName);
+        Assert.Equal("Bia", taskMatch.FamilyMemberName);
+        Assert.Equal(1, taskNameMatch.TotalRecords);
+
+        var memberMatch = Assert.Single(memberNameMatch.Data);
+        Assert.Equal(anaAssignment.Id, memberMatch.Id);
+        Assert.Equal(1, memberNameMatch.TotalRecords);
+
+        Assert.Equal(3, paged.TotalRecords);
+        Assert.Equal(anaAssignment.Id, Assert.Single(paged.Data).Id);
     }
 
     [Fact]

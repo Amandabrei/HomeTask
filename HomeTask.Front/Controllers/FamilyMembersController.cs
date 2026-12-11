@@ -1,5 +1,4 @@
-﻿
-using HomeTask.Front.Models.FamilyMembers;
+﻿using HomeTask.Front.Models.FamilyMembers;
 using HomeTask.Front.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,9 +14,24 @@ public class FamilyMembersController : Controller
         _familyMemberApiService = familyMemberApiService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+    int page = 1,
+    int pageSize = 10,
+    string sortBy = "Name",
+    string sortDirection = "asc",
+    string? filter = null)
     {
-        var familyMembers = await _familyMemberApiService.GetAllAsync();
+        var familyMembers = await _familyMemberApiService.GetPagedAsync(
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            filter);
+
+        ViewData["Filter"] = filter ?? string.Empty;
+        ViewData["SortBy"] = sortBy;
+        ViewData["SortDirection"] = sortDirection;
+        ViewData["PageSize"] = pageSize;
 
         return View(familyMembers);
     }
@@ -68,7 +82,8 @@ public class FamilyMembersController : Controller
         var model = new FamilyMemberUpdateModel
         {
             Name = familyMember.Name,
-            Email = familyMember.Email
+            Email = familyMember.Email,
+            Whatsapp = familyMember.Whatsapp
         };
 
         return View(model);

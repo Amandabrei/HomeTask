@@ -1,4 +1,5 @@
 ﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.DTOs.Responses;
 
 namespace HomeTask.HomeTask.Core.Interfaces
 {
@@ -17,5 +18,13 @@ namespace HomeTask.HomeTask.Core.Interfaces
         Task UpdateAsync(TaskAssignment assignment);
 
         Task DeleteAsync(Guid id);
+
+        Task<(IEnumerable<TaskAssignmentPagedItem> Data, int TotalRecords)>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter);
     }
 }

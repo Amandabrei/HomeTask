@@ -1,4 +1,5 @@
-﻿using HomeTask.Front.Models.TaskAssignments;
+﻿using HomeTask.Front.Models;
+using HomeTask.Front.Models.TaskAssignments;
 using HomeTask.Front.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -22,8 +23,8 @@ public class TaskAssignmentsController : Controller
     }
 
     private async Task LoadSelectListsAsync(
-    Guid? selectedTaskId = null,
-    Guid? selectedMemberId = null)
+        Guid? selectedTaskId = null,
+        Guid? selectedMemberId = null)
     {
         var tasks = await _taskListApiService.GetAllAsync();
         var members = await _familyMemberApiService.GetAllAsync();
@@ -42,29 +43,51 @@ public class TaskAssignmentsController : Controller
     }
 
     private async Task<List<TaskAssignmentResponseModel>> AddNamesAsync(
-    List<TaskAssignmentResponseModel> assignments)
+        List<TaskAssignmentResponseModel> assignments)
     {
         var members = await _familyMemberApiService.GetAllAsync();
         var tasks = await _taskListApiService.GetAllAsync();
 
         foreach (var assignment in assignments)
         {
+            var member = members.FirstOrDefault(
+                m => m.Id == assignment.FamilyMemberId);
+
+            var task = tasks.FirstOrDefault(
+                t => t.Id == assignment.TaskListId);
+
             assignment.FamilyMemberName =
-                members.FirstOrDefault(m => m.Id == assignment.FamilyMemberId)?.Name
-                ?? "Membro não encontrado";
+                member?.Name ?? "Membro não encontrado";
+
+            assignment.FamilyMemberWhatsapp =
+                member?.Whatsapp ?? string.Empty;
 
             assignment.TaskName =
-                tasks.FirstOrDefault(t => t.Id == assignment.TaskListId)?.NameTask
-                ?? "Tarefa não encontrada";
+                task?.NameTask ?? "Tarefa não encontrada";
+
+            assignment.TaskDescription =
+                task?.Description;
+
+            assignment.TaskDueDate =
+                task?.DueDate;
         }
 
         return assignments;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "TaskName",
+        string sortDirection = "asc",
+        string? filter = null)
     {
-        var assignments = await _assignmentApiService.GetAllAsync();
-        assignments = await AddNamesAsync(assignments);
+        var assignments = await _assignmentApiService.GetPagedAsync(
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            filter);
 
         return View(assignments);
     }
@@ -79,8 +102,7 @@ public class TaskAssignmentsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(
-        TaskAssignmentCreateModel model)
+    public async Task<IActionResult> Create(TaskAssignmentCreateModel model)
     {
         if (!ModelState.IsValid)
         {
@@ -92,6 +114,8 @@ public class TaskAssignmentsController : Controller
         }
 
         await _assignmentApiService.CreateAsync(model);
+
+        TempData["Success"] = "Atribuição cadastrada com sucesso!";
 
         return RedirectToAction(nameof(Index));
     }
@@ -152,6 +176,8 @@ public class TaskAssignmentsController : Controller
 
         await _assignmentApiService.UpdateAsync(id, model);
 
+        TempData["Success"] = "Atribuição atualizada com sucesso!";
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -176,6 +202,8 @@ public class TaskAssignmentsController : Controller
     {
         await _assignmentApiService.DeleteAsync(id);
 
+        TempData["Success"] = "Atribuição excluída com sucesso!";
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -188,7 +216,7 @@ public class TaskAssignmentsController : Controller
 
         ViewBag.TaskId = taskId;
 
-        return View("Index", assignments);
+        return View("Index", CreatePagedResponse(assignments));
     }
 
     [HttpGet]
@@ -201,6 +229,19 @@ public class TaskAssignmentsController : Controller
 
         ViewBag.FamilyMemberId = familyMemberId;
 
-        return View("Index", assignments);
+        return View("Index", CreatePagedResponse(assignments));
+    }
+
+    private static PagedResponseModel<TaskAssignmentResponseModel>
+        CreatePagedResponse(List<TaskAssignmentResponseModel> assignments)
+    {
+        return new PagedResponseModel<TaskAssignmentResponseModel>
+        {
+            Page = 1,
+            PageSize = Math.Max(assignments.Count, 1),
+            TotalRecords = assignments.Count,
+            TotalPages = assignments.Count > 0 ? 1 : 0,
+            Data = assignments
+        };
     }
 }

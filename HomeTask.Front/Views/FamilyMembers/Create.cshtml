@@ -32,6 +32,18 @@
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
 
+                <div class="mb-3">
+                    <label asp-for="Whatsapp" class="form-label">WhatsApp</label>
+                    <input asp-for="Whatsapp"
+                           type="tel"
+                           class="form-control"
+                           placeholder="Ex.: 5534988413428" />
+                    <small class="form-text text-muted">
+                        Informe o código do país, DDD e número, somente com números.
+                    </small>
+                    <span asp-validation-for="Whatsapp" class="text-danger"></span>
+                </div>
+
                 <div class="d-flex flex-wrap gap-2">
                     <button type="submit" class="btn ht-btn-primary">
                         Cadastrar

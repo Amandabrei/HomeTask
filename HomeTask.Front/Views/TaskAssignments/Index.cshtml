@@ -1,7 +1,46 @@
-﻿@model List<HomeTask.Front.Models.TaskAssignments.TaskAssignmentResponseModel>
+﻿@model HomeTask.Front.Models.PagedResponseModel<HomeTask.Front.Models.TaskAssignments.TaskAssignmentResponseModel>
 
 @{
     ViewData["Title"] = "Atribuições de tarefas";
+
+    var currentFilter = Context.Request.Query["filter"].ToString();
+    var currentSort = Context.Request.Query["sortBy"].ToString();
+    var currentDirection = Context.Request.Query["sortDirection"].ToString();
+
+    var brasiliaTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+        OperatingSystem.IsWindows()
+            ? "E. South America Standard Time"
+            : "America/Sao_Paulo");
+
+    if (string.IsNullOrWhiteSpace(currentSort))
+    {
+        currentSort = "TaskName";
+    }
+
+    if (string.IsNullOrWhiteSpace(currentDirection))
+    {
+        currentDirection = "asc";
+    }
+
+    string NextDirection(string field)
+    {
+        return currentSort.Equals(field, StringComparison.OrdinalIgnoreCase)
+            && currentDirection.Equals("asc", StringComparison.OrdinalIgnoreCase)
+                ? "desc"
+                : "asc";
+    }
+
+    string SortIndicator(string field)
+    {
+        if (!currentSort.Equals(field, StringComparison.OrdinalIgnoreCase))
+        {
+            return "↕";
+        }
+
+        return currentDirection.Equals("desc", StringComparison.OrdinalIgnoreCase)
+            ? "↓"
+            : "↑";
+    }
 }
 
 <div class="container mt-4">
@@ -21,110 +60,352 @@
         </a>
     </div>
 
-    <!-- Filtros de busca -->
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <h5 class="card-title mb-3">Buscar atribuições</h5>
 
-            <div class="row g-3">
+            <form asp-controller="TaskAssignments"
+                  asp-action="Index"
+                  method="get">
 
-                <div class="col-md-6">
-                    <form asp-action="ByTask" method="get">
-                        <label class="form-label">Buscar por tarefa</label>
+                <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                <input type="hidden" name="sortBy" value="@currentSort" />
+                <input type="hidden" name="sortDirection" value="@currentDirection" />
 
-                        <div class="input-group">
-                            <input type="text"
-                                   name="taskId"
-                                   class="form-control"
-                                   placeholder="Informe o ID da tarefa" />
+                <div class="row g-3 align-items-end">
 
-                            <button type="submit" class="btn ht-btn-primary">
-                                Buscar
-                            </button>
-                        </div>
-                    </form>
+                    <div class="col-md-8">
+                        <label for="filter" class="form-label">
+                            Buscar por tarefa ou membro
+                        </label>
+
+                        <input type="text"
+                               id="filter"
+                               name="filter"
+                               value="@currentFilter"
+                               class="form-control"
+                               placeholder="Digite o nome da tarefa ou do membro..." />
+                    </div>
+
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit"
+                                class="btn btn-outline-info btn-sm"
+                                title="Buscar"
+                                aria-label="Buscar">
+
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 width="18"
+                                 height="18"
+                                 fill="currentColor"
+                                 viewBox="0 0 16 16">
+                                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                            </svg>
+                        </button>
+
+                        <a asp-action="Index"
+                           class="btn btn-outline-secondary btn-sm"
+                           title="Limpar filtros"
+                           aria-label="Limpar filtros">
+
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 width="18"
+                                 height="18"
+                                 fill="currentColor"
+                                 viewBox="0 0 16 16">
+                                <path d="M2.5 2.5a.5.5 0 0 1 .7 0L8 7.293l4.8-4.793a.5.5 0 0 1 .7.7L8.707 8l4.793 4.8a.5.5 0 0 1-.7.7L8 8.707l-4.8 4.793a.5.5 0 0 1-.7-.7L7.293 8 2.5 3.2a.5.5 0 0 1 0-.7z" />
+                            </svg>
+                        </a>
+                    </div>
+
                 </div>
-
-                <div class="col-md-6">
-                    <form asp-action="ByMember" method="get">
-                        <label class="form-label">Buscar por membro</label>
-
-                        <div class="input-group">
-                            <input type="text"
-                                   name="familyMemberId"
-                                   class="form-control"
-                                   placeholder="Informe o ID do membro da família" />
-
-                            <button type="submit" class="btn ht-btn-primary">
-                                Buscar
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-            </div>
+            </form>
         </div>
     </div>
 
-    @if (Model == null || !Model.Any())
+    @if (Model == null || Model.Data == null || !Model.Data.Any())
     {
         <div class="alert alert-info">
-            Nenhuma atribuição cadastrada.
+            Nenhuma atribuição cadastrada ou encontrada.
         </div>
     }
     else
     {
         <div class="table-responsive">
-            <table class="table table-striped table-bordered table-hover align-middle">
+
+            <table class="table table-striped table-bordered table-hover align-middle ht-table">
 
                 <thead class="ht-table-header">
                     <tr>
-                        <th>ID</th>
-                        <th>Tarefa</th>
-                        <th>Membro da família</th>
-                        <th>Data da atribuição</th>
-                        <th>Data de conclusão</th>
-                        <th>Ações</th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-filter="@currentFilter"
+                               asp-route-sortBy="TaskName"
+                               asp-route-sortDirection="@NextDirection("TaskName")">
+                                Tarefa @SortIndicator("TaskName")
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-filter="@currentFilter"
+                               asp-route-sortBy="FamilyMemberName"
+                               asp-route-sortDirection="@NextDirection("FamilyMemberName")">
+                                Membro da família @SortIndicator("FamilyMemberName")
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-filter="@currentFilter"
+                               asp-route-sortBy="AssignedAt"
+                               asp-route-sortDirection="@NextDirection("AssignedAt")">
+                                Data da atribuição @SortIndicator("AssignedAt")
+                            </a>
+                        </th>
+
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-page="1"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-filter="@currentFilter"
+                               asp-route-sortBy="CompletedAt"
+                               asp-route-sortDirection="@NextDirection("CompletedAt")">
+                                Data de conclusão @SortIndicator("CompletedAt")
+                            </a>
+                        </th>
+
+                        <th class="text-center">Ações</th>
+
                     </tr>
                 </thead>
 
                 <tbody>
-                    @foreach (var assignment in Model)
+
+                    @foreach (var assignment in Model.Data)
                     {
+                        var assignedAtBrasilia = TimeZoneInfo.ConvertTimeFromUtc(
+                            DateTime.SpecifyKind(assignment.AssignedAt, DateTimeKind.Utc),
+                            brasiliaTimeZone);
+
+                        var completedAtBrasilia = assignment.CompletedAt.HasValue
+                            ? TimeZoneInfo.ConvertTimeFromUtc(
+                                DateTime.SpecifyKind(assignment.CompletedAt.Value, DateTimeKind.Utc),
+                                brasiliaTimeZone)
+                            : (DateTime?)null;
+                        var phone = new string(
+                            (assignment.FamilyMemberWhatsapp ?? string.Empty)
+                            .Where(char.IsDigit)
+                            .ToArray());
+
+                        var message =
+                            $"Olá, {assignment.FamilyMemberName}! " +
+                            $"Você recebeu uma tarefa pelo HomeTask.\n\n" +
+                            $"Tarefa: {assignment.TaskName}\n" +
+                            $"Descrição: {(string.IsNullOrWhiteSpace(assignment.TaskDescription) ? "Não informada" : assignment.TaskDescription)}\n" +
+                            $"Data da atribuição: {assignedAtBrasilia:dd/MM/yyyy}\n" +
+                            $"Data de vencimento: {(assignment.TaskDueDate.HasValue ? assignment.TaskDueDate.Value.ToString("dd/MM/yyyy") : "Não informada")}\n\n" +
+                            $"Quando concluir, atualize o status da tarefa no HomeTask. Obrigado!";
+
+                        var whatsappUrl =
+                            $"https://wa.me/{phone}?text={Uri.EscapeDataString(message)}";
+
                         <tr>
-                            <td>@assignment.Id</td>
+
                             <td>@assignment.TaskName</td>
+
                             <td>@assignment.FamilyMemberName</td>
-                            <td>@assignment.AssignedAt.ToString("dd/MM/yyyy")</td>
+
                             <td>
-                                @(assignment.CompletedAt?.ToString("dd/MM/yyyy") ?? "Pendente")
+                                @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(assignment.AssignedAt, DateTimeKind.Utc),
+     brasiliaTimeZone
+ ).ToString("dd/MM/yyyy")
                             </td>
+
                             <td>
-                                <div class="d-flex flex-wrap gap-1">
+                                @assignedAtBrasilia.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @(completedAtBrasilia?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
+                            </td>
+
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-2">
+
+                                    @if (!string.IsNullOrWhiteSpace(phone))
+                                    {
+                                        <a href="@whatsappUrl"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="btn btn-outline-success btn-sm"
+                                           title="Enviar mensagem pelo WhatsApp"
+                                           aria-label="Enviar mensagem pelo WhatsApp">
+
+                                            <svg xmlns="http://www.w3.org/2000/svg"
+                                                 width="18"
+                                                 height="18"
+                                                 fill="currentColor"
+                                                 viewBox="0 0 16 16">
+                                                <path d="M13.601 2.326A7.85 7.85 0 0 0 8.06 0C3.733 0 .215 3.518.213 7.846c0 1.381.361 2.729 1.05 3.917L0 16l4.34-1.139a7.85 7.85 0 0 0 3.72.946h.004c4.326 0 7.844-3.518 7.846-7.845a7.8 7.8 0 0 0-2.309-5.636zM8.064 14.46h-.003a6.54 6.54 0 0 1-3.33-.914l-.239-.142-2.575.675.687-2.511-.155-.258a6.52 6.52 0 0 1-1.001-3.464c.002-3.63 2.956-6.584 6.589-6.584a6.54 6.54 0 0 1 4.658 1.93 6.54 6.54 0 0 1 1.927 4.66c-.002 3.63-2.956 6.584-6.588 6.584z" />
+                                                <path d="M11.679 9.53c-.198-.099-1.172-.578-1.354-.644-.182-.066-.314-.099-.446.1-.132.198-.512.644-.628.776-.116.132-.231.149-.429.05-.198-.1-.837-.309-1.594-.984-.589-.525-.986-1.174-1.102-1.372-.116-.198-.012-.305.087-.404.09-.09.198-.231.297-.347.099-.116.132-.198.198-.33.066-.132.033-.248-.017-.347-.05-.099-.446-1.075-.611-1.471-.161-.386-.324-.334-.446-.34l-.38-.007a.73.73 0 0 0-.528.248c-.182.198-.694.677-.694 1.653s.71 1.917.809 2.049c.099.132 1.397 2.133 3.385 2.99.473.204.842.326 1.13.417.474.151.906.13 1.247.079.38-.057 1.172-.479 1.337-.941.165-.462.165-.859.116-.941-.05-.082-.182-.132-.38-.231z" />
+                                            </svg>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-outline-success btn-sm"
+                                                disabled
+                                                title="WhatsApp não cadastrado"
+                                                aria-label="WhatsApp não cadastrado">
+
+                                            <svg xmlns="http://www.w3.org/2000/svg"
+                                                 width="18"
+                                                 height="18"
+                                                 fill="currentColor"
+                                                 viewBox="0 0 16 16">
+                                                <path d="M13.601 2.326A7.85 7.85 0 0 0 8.06 0C3.733 0 .215 3.518.213 7.846c0 1.381.361 2.729 1.05 3.917L0 16l4.34-1.139a7.85 7.85 0 0 0 3.72.946h.004c4.326 0 7.844-3.518 7.846-7.845a7.8 7.8 0 0 0-2.309-5.636zM8.064 14.46h-.003a6.54 6.54 0 0 1-3.33-.914l-.239-.142-2.575.675.687-2.511-.155-.258a6.52 6.52 0 0 1-1.001-3.464c.002-3.63 2.956-6.584 6.589-6.584a6.54 6.54 0 0 1 4.658 1.93 6.54 6.54 0 0 1 1.927 4.66c-.002 3.63-2.956 6.584-6.588 6.584z" />
+                                                <path d="M11.679 9.53c-.198-.099-1.172-.578-1.354-.644-.182-.066-.314-.099-.446.1-.132.198-.512.644-.628.776-.116.132-.231.149-.429.05-.198-.1-.837-.309-1.594-.984-.589-.525-.986-1.174-1.102-1.372-.116-.198-.012-.305.087-.404.09-.09.198-.231.297-.347.099-.116.132-.198.198-.33.066-.132.033-.248-.017-.347-.05-.099-.446-1.075-.611-1.471-.161-.386-.324-.334-.446-.34l-.38-.007a.73.73 0 0 0-.528.248c-.182.198-.694.677-.694 1.653s.71 1.917.809 2.049c.099.132 1.397 2.133 3.385 2.99.473.204.842.326 1.13.417.474.151.906.13 1.247.079.38-.057 1.172-.479 1.337-.941.165-.462.165-.859.116-.941-.05-.082-.182-.132-.38-.231z" />
+                                            </svg>
+                                        </button>
+                                    }
+
                                     <a asp-action="Details"
                                        asp-route-id="@assignment.Id"
-                                       class="btn btn-info btn-sm">
-                                        Detalhes
+                                       class="btn btn-outline-info btn-sm"
+                                       title="Detalhes"
+                                       aria-label="Detalhes">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Edit"
                                        asp-route-id="@assignment.Id"
-                                       class="btn btn-warning btn-sm">
-                                        Editar
+                                       class="btn btn-outline-warning btn-sm"
+                                       title="Editar"
+                                       aria-label="Editar">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10A.5.5 0 0 1 5.5 14H2a.5.5 0 0 1-.5-.5V10a.5.5 0 0 1 .146-.354zM11.207 2 14 4.793 14.793 4 12 1.207zM13 5.793 10.207 3 3 10.207V13h2.793z" />
+                                        </svg>
                                     </a>
 
                                     <a asp-action="Delete"
                                        asp-route-id="@assignment.Id"
-                                       class="btn btn-danger btn-sm">
-                                        Excluir
+                                       class="btn btn-outline-danger btn-sm"
+                                       title="Excluir"
+                                       aria-label="Excluir">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="18"
+                                             height="18"
+                                             fill="currentColor"
+                                             viewBox="0 0 16 16">
+                                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1 0-2H5V1.5A1.5 1.5 0 0 1 6.5 0h3A1.5 1.5 0 0 1 11 1.5V2h2.5a1 1 0 0 1 1 1M6 2h4v-.5a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5zM4 4v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4z" />
+                                        </svg>
                                     </a>
+
                                 </div>
                             </td>
+
                         </tr>
                     }
-                </tbody>
 
+                </tbody>
             </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-3">
+
+            <span class="text-muted mb-0">
+                Total de registros: @Model.TotalRecords
+                | Página @Model.Page de @Model.TotalPages
+            </span>
+
+            <nav aria-label="Paginação de atribuições">
+                <ul class="pagination mb-0">
+
+                    @if (Model.Page > 1)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(Model.Page - 1)"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-sortBy="@currentSort"
+                               asp-route-sortDirection="@currentDirection"
+                               asp-route-filter="@currentFilter"
+                               aria-label="Página anterior"
+                               title="Página anterior">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="16"
+                                     height="16"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd"
+                                          d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z" />
+                                </svg>
+                            </a>
+                        </li>
+                    }
+
+                    @for (int pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                    {
+                        <li class="page-item @(Model.Page == pageNumber ? "active" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@pageNumber"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-sortBy="@currentSort"
+                               asp-route-sortDirection="@currentDirection"
+                               asp-route-filter="@currentFilter">
+                                @pageNumber
+                            </a>
+                        </li>
+                    }
+
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(Model.Page + 1)"
+                               asp-route-pageSize="@Model.PageSize"
+                               asp-route-sortBy="@currentSort"
+                               asp-route-sortDirection="@currentDirection"
+                               asp-route-filter="@currentFilter"
+                               aria-label="Próxima página"
+                               title="Próxima página">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="16"
+                                     height="16"
+                                     fill="currentColor"
+                                     viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd"
+                                          d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z" />
+                                </svg>
+                            </a>
+                        </li>
+                    }
+
+                </ul>
+            </nav>
         </div>
     }
 

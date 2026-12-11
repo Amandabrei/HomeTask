@@ -1,5 +1,5 @@
-﻿
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
+using HomeTask.Front.Models;
 using HomeTask.Front.Models.TaskAssignments;
 
 namespace HomeTask.Front.Services;
@@ -17,6 +17,29 @@ public class TaskAssignmentApiService
     {
         return await _httpClient.GetFromJsonAsync<List<TaskAssignmentResponseModel>>(
             "api/TaskAssignment") ?? [];
+    }
+
+    public async Task<PagedResponseModel<TaskAssignmentResponseModel>> GetPagedAsync(
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        var url = $"api/TaskAssignment/paged" +
+                  $"?page={page}" +
+                  $"&pageSize={pageSize}" +
+                  $"&sortBy={Uri.EscapeDataString(sortBy)}" +
+                  $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            url += $"&filter={Uri.EscapeDataString(filter)}";
+        }
+
+        return await _httpClient.GetFromJsonAsync<
+            PagedResponseModel<TaskAssignmentResponseModel>>(url)
+            ?? new PagedResponseModel<TaskAssignmentResponseModel>();
     }
 
     public async Task<TaskAssignmentResponseModel?> GetByIdAsync(Guid id)

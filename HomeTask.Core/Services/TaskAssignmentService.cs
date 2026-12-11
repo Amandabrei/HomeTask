@@ -1,4 +1,6 @@
 ﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.DTOs.Responses;
+using HomeTask.HomeTask.Core.DTOs.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -48,6 +50,99 @@ namespace HomeTask.HomeTask.Core.Services
                 _logger.LogError(
                     exception,
                     "Erro ao consultar todas as atribuições.");
+
+                throw;
+            }
+        }
+
+
+        public async Task<PagedResponse<TaskAssignmentPagedItem>>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter)
+        {
+            if (page < 1)
+            {
+                throw new ArgumentException(
+                    "A página precisa ser maior que zero.");
+            }
+
+            if (pageSize < 1 || pageSize > 100)
+            {
+                throw new ArgumentException(
+                    "O tamanho da página deve ser entre 1 e 100.");
+            }
+
+            var allowedSortFields = new[]
+            {
+        "TaskName",
+        "FamilyMemberName",
+        "AssignedAt",
+        "CompletedAt"
+    };
+
+            if (!allowedSortFields.Contains(
+                sortBy,
+                StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "Campo de ordenação inválido.");
+            }
+
+            if (!sortDirection.Equals(
+                "asc",
+                StringComparison.OrdinalIgnoreCase) &&
+                !sortDirection.Equals(
+                    "desc",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "A ordenação deve ser 'asc' ou 'desc'.");
+            }
+
+            _logger.LogInformation(
+                "Iniciando consulta paginada de atribuições. Página: {Page}, Tamanho: {PageSize}",
+                page,
+                pageSize);
+
+            try
+            {
+                _logger.LogDebug(
+                    "Entrando no repositório: consulta paginada de atribuições.");
+
+                var (assignments, totalRecords) =
+                    await _assignmentRepository.GetPagedAsync(
+                        page,
+                        pageSize,
+                        sortBy,
+                        sortDirection,
+                        filter);
+
+                var totalPages = (int)Math.Ceiling(
+                    (double)totalRecords / pageSize);
+
+                _logger.LogInformation(
+                    "Consulta paginada de atribuições concluída. Página: {Page}, Total de registros: {TotalRecords}",
+                    page,
+                    totalRecords);
+
+                return new PagedResponse<TaskAssignmentPagedItem>
+                {
+                    Page = page,
+                    PageSize = pageSize,
+                    TotalRecords = totalRecords,
+                    TotalPages = totalPages,
+                    Data = assignments.ToList()
+                };
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Erro ao consultar atribuições paginadas.");
 
                 throw;
             }

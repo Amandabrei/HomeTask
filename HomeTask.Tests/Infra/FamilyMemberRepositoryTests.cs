@@ -11,12 +11,13 @@ public class FamilyMemberRepositoryTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         var repository = new FamilyMemberRepository(database.Context);
-        var member = new FamilyMember("Ana", "ana@example.com");
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
 
         await repository.AddAsync(member);
 
         Assert.Equal(member.Id, (await repository.GetByIdAsync(member.Id))?.Id);
         Assert.Equal(member.Id, (await repository.GetByEmailAsync("ana@example.com"))?.Id);
+        Assert.Equal(member.Id, (await repository.GetByWhatsappAsync("5511999990001"))?.Id);
         Assert.Contains((await repository.GetAllAsync()), saved => saved.Id == member.Id);
 
         member.Name = "Ana Maria";
@@ -40,8 +41,8 @@ public class FamilyMemberRepositoryTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         var repository = new FamilyMemberRepository(database.Context);
-        await repository.AddAsync(new FamilyMember("Ana", "ana@example.com"));
+        await repository.AddAsync(new FamilyMember("Ana", "ana@example.com", "5511999990001"));
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => repository.AddAsync(new FamilyMember("Bia", "ana@example.com")));
+        await Assert.ThrowsAsync<DbUpdateException>(() => repository.AddAsync(new FamilyMember("Bia", "ana@example.com", "5511999990002")));
     }
 }

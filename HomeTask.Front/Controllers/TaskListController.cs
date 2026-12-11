@@ -37,9 +37,10 @@ public class TaskListController : Controller
 
         await _taskListApiService.CreateAsync(model);
 
+        TempData["Success"] = "Tarefa cadastrada com sucesso!";
+
         return RedirectToAction(nameof(Index));
     }
-
 
     [HttpGet]
     public async Task<IActionResult> Details(Guid id)
@@ -53,7 +54,6 @@ public class TaskListController : Controller
 
         return View(task);
     }
-
 
     [HttpGet]
     public async Task<IActionResult> Edit(Guid id)
@@ -86,9 +86,10 @@ public class TaskListController : Controller
 
         await _taskListApiService.UpdateAsync(id, model);
 
+        TempData["Success"] = "Tarefa atualizada com sucesso!";
+
         return RedirectToAction(nameof(Index));
     }
-
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -96,14 +97,16 @@ public class TaskListController : Controller
     {
         if (!ModelState.IsValid)
         {
+            TempData["Error"] = "Não foi possível atualizar o status da tarefa.";
             return RedirectToAction(nameof(Index));
         }
 
         await _taskListApiService.UpdateStatusAsync(id, model);
 
+        TempData["Success"] = "Status da tarefa atualizado com sucesso!";
+
         return RedirectToAction(nameof(Index));
     }
-
 
     [HttpGet]
     public async Task<IActionResult> Delete(Guid id)
@@ -123,6 +126,8 @@ public class TaskListController : Controller
     public async Task<IActionResult> DeleteConfirmed(Guid id)
     {
         await _taskListApiService.DeleteAsync(id);
+
+        TempData["Success"] = "Tarefa excluída com sucesso!";
 
         return RedirectToAction(nameof(Index));
     }
