@@ -1,0 +1,119 @@
+using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Infra.Repositories;
+
+namespace HomeTask.Tests.Infra;
+
+public class TaskAssignmentRepositoryBranchTests
+{
+    [Theory]
+    [InlineData("TaskName", "asc", "Alpha")]
+    [InlineData("TaskName", "desc", "Zulu")]
+    [InlineData("FamilyMemberName", "asc", "Zulu")]
+    [InlineData("FamilyMemberName", "desc", "Alpha")]
+    [InlineData("AssignedAt", "asc", "Zulu")]
+    [InlineData("AssignedAt", "desc", "Alpha")]
+    [InlineData("CompletedAt", "asc", "Zulu")]
+    [InlineData("CompletedAt", "desc", "Alpha")]
+    public async Task GetPagedAsync_SortsEverySupportedFieldInBothDirections(
+        string sortBy,
+        string sortDirection,
+        string expectedFirstTask)
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        var records = await AddAssignmentsAsync(database.Context);
+
+        var result = await repository.GetPagedAsync(1, 1, sortBy, sortDirection, null);
+
+        var first = Assert.Single(result.Data);
+        Assert.Equal(3, result.TotalRecords);
+        Assert.Equal(records[expectedFirstTask].Task.NameTask, first.TaskName);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_WhitespaceAndUnknownSortUseNameOrderAndOutOfRangePageIsEmpty()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        await AddAssignmentsAsync(database.Context);
+
+        var fallback = await repository.GetPagedAsync(1, 10, "unknown", "desc", "   ");
+        var beyondEnd = await repository.GetPagedAsync(4, 1, "TaskName", "asc", null);
+        var noMatch = await repository.GetPagedAsync(1, 10, "TaskName", "asc", "no such task or member");
+
+        Assert.Equal(new[] { "Alpha", "Beta", "Zulu" }, fallback.Data.Select(item => item.TaskName));
+        Assert.Equal(3, fallback.TotalRecords);
+        Assert.Equal(3, beyondEnd.TotalRecords);
+        Assert.Empty(beyondEnd.Data);
+        Assert.Equal(0, noMatch.TotalRecords);
+        Assert.Empty(noMatch.Data);
+    }
+
+    [Fact]
+    public async Task MissingAssignmentLookupsAndMutationsReturnEmptyOrLeaveDataUnchanged()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        var records = await AddAssignmentsAsync(database.Context);
+        var existing = records["Alpha"].Assignment;
+        var missingId = Guid.NewGuid();
+
+        Assert.Null(await repository.GetByIdAsync(missingId));
+        Assert.Empty(await repository.GetByTaskIdAsync(Guid.NewGuid()));
+        Assert.Empty(await repository.GetByFamilyMemberIdAsync(Guid.NewGuid()));
+
+        await repository.UpdateAsync(new TaskAssignment(existing.TaskListId, existing.FamilyMemberId)
+        {
+            Id = missingId,
+            CompletedAt = DateTime.UtcNow
+        });
+        await repository.DeleteAsync(missingId);
+
+        var persisted = await repository.GetByIdAsync(existing.Id);
+        Assert.NotNull(persisted);
+        Assert.Equal(existing.TaskListId, persisted.TaskListId);
+        Assert.Equal(existing.CompletedAt, persisted.CompletedAt);
+        Assert.Equal(3, (await repository.GetAllAsync()).Count());
+    }
+
+    private static async Task<Dictionary<string, (TaskList Task, FamilyMember Member, TaskAssignment Assignment)>>
+        AddAssignmentsAsync(global::HomeTask.HomeTask.Infra.Data.HomeTaskDbContext context)
+    {
+        var tasks = new[]
+        {
+            new TaskList("Alpha", null, DateTime.UtcNow.AddDays(1)),
+            new TaskList("Beta", null, DateTime.UtcNow.AddDays(1)),
+            new TaskList("Zulu", null, DateTime.UtcNow.AddDays(1))
+        };
+        var members = new[]
+        {
+            new FamilyMember("Zoe", "zoe@example.com", "5511999990001"),
+            new FamilyMember("Bia", "bia@example.com", "5511999990002"),
+            new FamilyMember("Ana", "ana@example.com", "5511999990003")
+        };
+        await context.Tasks.AddRangeAsync(tasks);
+        await context.FamilyMembers.AddRangeAsync(members);
+        await context.SaveChangesAsync();
+
+        var assignments = new Dictionary<string, (TaskList, FamilyMember, TaskAssignment)>
+        {
+            ["Alpha"] = (tasks[0], members[0], new TaskAssignment(tasks[0].Id, members[0].Id)
+            {
+                AssignedAt = new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc),
+                CompletedAt = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc)
+            }),
+            ["Beta"] = (tasks[1], members[1], new TaskAssignment(tasks[1].Id, members[1].Id)
+            {
+                AssignedAt = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+                CompletedAt = new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc)
+            }),
+            ["Zulu"] = (tasks[2], members[2], new TaskAssignment(tasks[2].Id, members[2].Id)
+            {
+                AssignedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc)
+            })
+        };
+        await context.TaskAssignments.AddRangeAsync(assignments.Values.Select(value => value.Item3));
+        await context.SaveChangesAsync();
+        return assignments;
+    }
+}
