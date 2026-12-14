@@ -1,6 +1,6 @@
 # HomeTask
 
-Aplicação web para organização de tarefas domésticas e familiares. O projeto reúne uma API REST em ASP.NET Core e uma interface web em ASP.NET Core MVC, permitindo cadastrar os integrantes da família, organizar tarefas e acompanhar suas atribuições.
+Aplicação web para organização de tarefas domésticas e familiares. O projeto reúne uma API REST em ASP.NET Core e uma interface web em ASP.NET Core MVC, permitindo cadastrar integrantes da família, organizar tarefas e acompanhar suas atribuições.
 
 ## Tecnologias
 
@@ -32,10 +32,10 @@ HomeTask/
 ### Responsabilidades
 
 - **HomeTask.Api:** expõe os endpoints HTTP, configura a aplicação e registra o middleware de logging.
-- **HomeTask.Core:** concentra entidades, interfaces, modelos de entrada/saída e serviços com as regras de negócio.
-- **HomeTask.Infra:** implementa a persistência SQLite com Entity Framework Core e os repositórios.
+- **HomeTask.Core:** concentra entidades, interfaces, DTOs e serviços com as regras de negócio.
+- **HomeTask.Infra:** implementa a persistência SQLite com Entity Framework Core, migrations e repositórios.
 - **HomeTask.Front:** disponibiliza a interface web em ASP.NET Core MVC e consome a API por meio de serviços HTTP.
-- **HomeTask.Tests:** contém testes de API/controllers, serviços de negócio e repositórios.
+- **HomeTask.Tests:** contém testes automatizados para controllers, middleware, serviços e repositórios.
 
 ## Funcionalidades
 
@@ -46,7 +46,7 @@ HomeTask/
 - Paginação de listagens, com informações de total de registros e páginas.
 - Busca, filtros e ordenação nas listagens em que estão disponíveis.
 - Validações de dados, incluindo e-mail e número de WhatsApp dos membros.
-- Interface organizada com componentes e classes do Bootstrap, incluindo ações, ícones e controles de paginação.
+- Interface responsiva com Bootstrap, incluindo ações, ícones e controles de paginação.
 - Exibição e tratamento de datas considerando o horário de Brasília na interface.
 - Compartilhamento de uma atribuição pelo WhatsApp.
 
@@ -70,7 +70,7 @@ Base URL local: `http://localhost:5000`
 | Atribuições por tarefa | `/api/TaskAssignment/task/{taskId}` |
 | Atribuições por membro | `/api/TaskAssignment/member/{familyMemberId}` |
 
-As operações de listagem também oferecem os recursos de paginação/filtros implementados nos respectivos endpoints.
+As operações de listagem também oferecem paginação, filtros e ordenação conforme implementado em cada endpoint.
 
 ## Persistência e migrations
 
@@ -82,7 +82,7 @@ A migration inicial foi criada e aplicada ao banco de desenvolvimento. Para atua
 dotnet ef database update --project HomeTask.Infra --startup-project HomeTask.Api
 ```
 
-O banco legado foi preservado durante a adoção das migrations, com cópias locais de segurança. Arquivos de banco e resultados gerados não devem ser versionados.
+O banco legado foi preservado durante a adoção das migrations, com cópias locais de segurança. Arquivos de banco locais e resultados gerados não devem ser versionados.
 
 ## Como executar
 
@@ -127,7 +127,7 @@ Os testes são implementados com xUnit e cobrem diferentes camadas da solução:
 
 - **API:** controllers e middleware de logging.
 - **Core:** serviços e regras de negócio.
-- **Infra:** repositórios e persistência SQLite.
+- **Infra:** repositórios, contexto e persistência com SQLite.
 
 Para executar todos os testes:
 
@@ -135,11 +135,11 @@ Para executar todos os testes:
 dotnet test HomeTask.slnx
 ```
 
-Na última execução registrada durante o desenvolvimento, **126 testes passaram, sem falhas**.
+**Resultado validado em 14/12/2026:** 196 testes aprovados, 0 falhas e 0 testes ignorados.
 
 ## Cobertura de código (Coverlet)
 
-O projeto de testes já possui o pacote `coverlet.collector`. Para executar os testes e coletar a cobertura no formato Cobertura, use:
+O projeto de testes utiliza o pacote `coverlet.collector`. Para executar os testes e coletar a cobertura no formato Cobertura, use:
 
 ```bash
 dotnet test HomeTask.slnx --collect:"XPlat Code Coverage" --results-directory ./TestResults
@@ -167,14 +167,37 @@ Abra o relatório:
 start TestResults/CoverageReport/index.html
 ```
 
+### Resultados de cobertura
+
+**Resultado validado em 14/12/2026:**
+
+| Indicador | Resultado |
+|---|---:|
+| Cobertura de linhas | **97,1%** |
+| Cobertura de branches | **100%** |
+| Linhas cobertas | 2.011 de 2.069 |
+| Branches cobertos | 158 de 158 |
+
+Cobertura de linhas por projeto:
+
+| Projeto | Cobertura |
+|---|---:|
+| HomeTask.Api | 91,1% |
+| HomeTask.Core | 99,5% |
+| HomeTask.Infra | 98,6% |
+
 No relatório, observe principalmente:
 
 - **Line Coverage:** percentual de linhas executadas pelos testes.
 - **Branch Coverage:** percentual de caminhos de decisão executados (por exemplo, condições `if/else`).
 
-A cobertura indica quais partes do código foram executadas durante os testes; não representa, isoladamente, uma garantia de ausência de defeitos. Os percentuais devem ser avaliados no relatório gerado para cada execução.
+A cobertura indica quais partes do código foram executadas durante os testes; não representa, isoladamente, uma garantia de ausência de defeitos. Os percentuais são um retrato da execução indicada acima e podem mudar conforme o código e os testes forem atualizados.
 
-A pasta `TestResults/` contém artefatos gerados e deve permanecer fora do controle de versão.
+A pasta `TestResults/` contém artefatos gerados e deve permanecer fora do controle de versão. Para evitar misturar resultados de execuções anteriores, remova a pasta antes de gerar uma nova coleta:
+
+```bash
+rm -rf TestResults
+```
 
 ## Próximas evoluções
 
