@@ -13,7 +13,7 @@ public class TaskAssignmentRepositoryTests
         var taskRepository = new TaskRepository(database.Context);
         var memberRepository = new FamilyMemberRepository(database.Context);
         var repository = new TaskAssignmentRepository(database.Context);
-        var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         await taskRepository.AddAsync(task);
         await memberRepository.AddAsync(member);
@@ -26,7 +26,7 @@ public class TaskAssignmentRepositoryTests
         Assert.Contains((await repository.GetByTaskIdAsync(task.Id)), saved => saved.Id == assignment.Id);
         Assert.Contains((await repository.GetByFamilyMemberIdAsync(member.Id)), saved => saved.Id == assignment.Id);
 
-        var replacementTask = new TaskList("Arrumar sala", null, DateTime.UtcNow.AddDays(2));
+        var replacementTask = new TaskList("Arrumar sala", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2));
         var replacementMember = new FamilyMember("Bia", "bia@example.com", "5511999990002");
         await taskRepository.AddAsync(replacementTask);
         await memberRepository.AddAsync(replacementMember);
@@ -53,8 +53,8 @@ public class TaskAssignmentRepositoryTests
         var taskRepository = new TaskRepository(database.Context);
         var memberRepository = new FamilyMemberRepository(database.Context);
         var repository = new TaskAssignmentRepository(database.Context);
-        var laundryTask = new TaskList("Laundry", "Wash clothes", DateTime.UtcNow.AddDays(1));
-        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateTime.UtcNow.AddDays(2));
+        var laundryTask = new TaskList("Laundry", "Wash clothes", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateOnly.FromDateTime(DateTime.Today).AddDays(2));
         var ana = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var bia = new FamilyMember("Bia", "bia@example.com", "5511999990002");
         await taskRepository.AddAsync(laundryTask);
@@ -87,10 +87,12 @@ public class TaskAssignmentRepositoryTests
         Assert.Equal(laundryAssignment.Id, taskMatch.Id);
         Assert.Equal("Laundry", taskMatch.TaskName);
         Assert.Equal("Bia", taskMatch.FamilyMemberName);
+        Assert.Equal(laundryTask.DueDate, taskMatch.TaskDueDate);
         Assert.Equal(1, taskNameMatch.TotalRecords);
 
         var memberMatch = Assert.Single(memberNameMatch.Data);
         Assert.Equal(anaAssignment.Id, memberMatch.Id);
+        Assert.Equal(kitchenTask.DueDate, memberMatch.TaskDueDate);
         Assert.Equal(1, memberNameMatch.TotalRecords);
 
         Assert.Equal(3, paged.TotalRecords);

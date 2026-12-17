@@ -1,5 +1,5 @@
 using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 
 namespace HomeTask.Tests.TestDoubles;
@@ -75,8 +75,47 @@ internal sealed class InMemoryFamilyMemberRepository : IFamilyMemberRepository
 internal sealed class InMemoryTaskRepository : ITaskRepository
 {
     public List<TaskList> Tasks { get; } = [];
+    public Exception? GetPagedException { get; set; }
 
     public Task<IEnumerable<TaskList>> GetAllAsync() => Task.FromResult<IEnumerable<TaskList>>(Tasks.ToList());
+
+    public Task<(IEnumerable<TaskList> Data, int TotalRecords)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        if (GetPagedException is not null)
+        {
+            throw GetPagedException;
+        }
+
+        IEnumerable<TaskList> tasks = Tasks;
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            var search = filter.Trim();
+            tasks = tasks.Where(task => task.NameTask.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var descending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+        var orderedTasks = sortBy.ToLowerInvariant() switch
+        {
+            "nametask" => descending ? tasks.OrderByDescending(task => task.NameTask) : tasks.OrderBy(task => task.NameTask),
+            "description" => descending ? tasks.OrderByDescending(task => task.Description) : tasks.OrderBy(task => task.Description),
+            "createdat" => descending ? tasks.OrderByDescending(task => task.CreatedAt) : tasks.OrderBy(task => task.CreatedAt),
+            "duedate" => descending ? tasks.OrderByDescending(task => task.DueDate) : tasks.OrderBy(task => task.DueDate),
+            "status" => descending ? tasks.OrderByDescending(task => task.Status) : tasks.OrderBy(task => task.Status),
+            "isactive" => descending ? tasks.OrderByDescending(task => task.IsActive) : tasks.OrderBy(task => task.IsActive),
+            _ => tasks.OrderBy(task => task.NameTask)
+        };
+
+        var totalRecords = orderedTasks.Count();
+        var data = orderedTasks.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+        return Task.FromResult<(IEnumerable<TaskList> Data, int TotalRecords)>((data, totalRecords));
+    }
 
     public Task<TaskList?> GetByIdAsync(Guid id) => Task.FromResult(Tasks.FirstOrDefault(task => task.Id == id));
 
@@ -118,6 +157,7 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
     }
 
     public List<TaskAssignment> Assignments { get; } = [];
+    public Exception? GetAllForExportException { get; set; }
 
     public Task<IEnumerable<TaskAssignment>> GetAllAsync() => Task.FromResult<IEnumerable<TaskAssignment>>(Assignments.ToList());
 
@@ -174,6 +214,58 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
             .ToList();
 
         return Task.FromResult<(IEnumerable<TaskAssignmentPagedItem> Data, int TotalRecords)>((data, totalRecords));
+    }
+
+    public Task<IEnumerable<TaskAssignmentPagedItem>> GetAllForExportAsync(
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        if (GetAllForExportException is not null)
+        {
+            throw GetAllForExportException;
+        }
+
+        var tasks = _taskRepository?.Tasks ?? [];
+        var familyMembers = _familyMemberRepository?.Members ?? [];
+        IEnumerable<TaskAssignmentPagedItem> items =
+            from assignment in Assignments
+            join task in tasks on assignment.TaskListId equals task.Id
+            join member in familyMembers on assignment.FamilyMemberId equals member.Id
+            select new TaskAssignmentPagedItem
+            {
+                Id = assignment.Id,
+                TaskListId = assignment.TaskListId,
+                FamilyMemberId = assignment.FamilyMemberId,
+                AssignedAt = assignment.AssignedAt,
+                CompletedAt = assignment.CompletedAt,
+                TaskName = task.NameTask,
+                TaskDescription = task.Description,
+                TaskDueDate = task.DueDate,
+                FamilyMemberName = member.Name,
+                FamilyMemberWhatsapp = member.Whatsapp
+            };
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            var search = filter.Trim();
+            items = items.Where(item =>
+                (item.TaskName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (item.FamilyMemberName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        var descending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+        var orderedItems = sortBy.ToLowerInvariant() switch
+        {
+            "taskname" => descending ? items.OrderByDescending(item => item.TaskName) : items.OrderBy(item => item.TaskName),
+            "familymembername" => descending ? items.OrderByDescending(item => item.FamilyMemberName) : items.OrderBy(item => item.FamilyMemberName),
+            "assignedat" => descending ? items.OrderByDescending(item => item.AssignedAt) : items.OrderBy(item => item.AssignedAt),
+            "completedat" => descending ? items.OrderByDescending(item => item.CompletedAt) : items.OrderBy(item => item.CompletedAt),
+            _ => items.OrderBy(item => item.TaskName)
+        };
+
+        var data = orderedItems.ThenBy(item => item.Id).ToList();
+        return Task.FromResult<IEnumerable<TaskAssignmentPagedItem>>(data);
     }
 
     public Task<TaskAssignment?> GetByIdAsync(Guid id) => Task.FromResult(Assignments.FirstOrDefault(assignment => assignment.Id == id));

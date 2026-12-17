@@ -13,3 +13,23 @@ HomeTask.db
 
 # Resultados de testes
 TestResults/
+
+# Arquivos locais e informações sensíveis
+senhas.txt
+*.db
+backups/
+
+# Configurações e variáveis de ambiente locais
+.env
+.env.*
+!.env.example
+
+# Credenciais, certificados e chaves privadas
+secrets/
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Arquivos de publicação locais
+*.publishsettings

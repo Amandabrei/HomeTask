@@ -1,5 +1,6 @@
 using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.HomeTask.Infra.Repositories;
@@ -51,7 +52,7 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         var controller = CreateController(database.Context);
 
         var success = Assert.IsType<OkObjectResult>(await controller.GetPaged(1, 1, "TaskName", "asc", "Lavar"));
-        var response = Assert.IsType<global::HomeTask.HomeTask.Core.DTOs.Responses.PagedResponse<global::HomeTask.Core.DTOs.Responses.TaskAssignmentPagedItem>>(success.Value);
+        var response = Assert.IsType<global::HomeTask.Core.Models.Responses.PagedResponse<TaskAssignmentPagedItem>>(success.Value);
         var item = Assert.Single(response.Data);
         var invalid = Assert.IsType<BadRequestObjectResult>(await controller.GetPaged(0));
 
@@ -59,6 +60,7 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         Assert.Equal(1, response.TotalPages);
         Assert.Equal(records.Task.NameTask, item.TaskName);
         Assert.Equal(records.Member.Name, item.FamilyMemberName);
+        Assert.Equal(records.Task.DueDate, item.TaskDueDate);
         Assert.Equal(400, Assert.IsType<ProblemDetails>(invalid.Value).Status);
     }
 
@@ -203,7 +205,7 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         string taskName = "Lavar louça",
         string memberName = "Ana")
     {
-        var task = new TaskList(taskName, "Depois do jantar", DateTime.UtcNow.AddDays(1));
+        var task = new TaskList(taskName, "Depois do jantar", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var whatsapp = memberName == "Ana" ? "5511999990001" : "5511999990002";
         var member = new FamilyMember(memberName, $"{memberName.ToLowerInvariant()}@example.com", whatsapp);
         await new TaskRepository(context).AddAsync(task);

@@ -1,0 +1,198 @@
+﻿@model HomeTask.Front.Models.Dashboard.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container mt-4">
+
+     <div class="mb-4">
+        <h1 class="ht-title">Dashboard</h1>
+        <p class="text-muted">
+            Visão geral das tarefas e atividades da família.
+        </p>
+    </div>
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-6 col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Total de tarefas</h6>
+                    <h2 class="fw-bold text-success">
+                        @Model.TotalTasks
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Concluídas</h6>
+                    <h2 class="fw-bold text-success">
+                        @Model.CompletedTasks
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Pendentes</h6>
+                    <h2 class="fw-bold text-warning">
+                        @Model.PendingTasks
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Integrantes</h6>
+                    <h2 class="fw-bold text-primary">
+                        @Model.TotalFamilyMembers
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Tarefas por status</h5>
+                    <p class="text-muted">
+                        Distribuição das tarefas conforme o andamento.
+                    </p>
+
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="tasksByStatusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Tarefas por integrante</h5>
+                    <p class="text-muted">
+                        Distribuição das atribuições entre os integrantes.
+                    </p>
+
+                    <div style="position: relative; height: 400px;">
+                        <canvas id="tasksByMemberChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+<script>
+
+    const statusData = @Html.Raw(
+                        System.Text.Json.JsonSerializer.Serialize(Model.TasksByStatus));
+
+    const memberData = @Html.Raw(
+                        System.Text.Json.JsonSerializer.Serialize(Model.TasksByFamilyMember));
+
+    const statusLabels = {
+        Pending: 'Pendente',
+        InProgress: 'Em andamento',
+        Completed: 'Concluída',
+        Canceled: 'Cancelada'
+    };
+
+    const statusCtx = document.getElementById('tasksByStatusChart');
+
+    new Chart(statusCtx, {
+        type: 'doughnut',
+
+        data: {
+            labels: Object.keys(statusData).map(
+                status => statusLabels[status] ?? status
+            ),
+
+            datasets: [{
+                data: Object.values(statusData),
+
+                backgroundColor: [
+                    '#ffc107',
+                    '#0dcaf0',
+                    '#198754',
+                    '#dc3545'
+                ],
+
+                borderWidth: 2
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    const memberCtx = document.getElementById('tasksByMemberChart');
+
+    const memberNames = Object.keys(memberData);
+    const memberValues = Object.values(memberData);
+
+    memberCtx.parentElement.style.height =
+        `${Math.max(400, memberNames.length * 35)}px`;
+
+    new Chart(memberCtx, {
+        type: 'bar',
+
+        data: {
+            labels: memberNames,
+
+            datasets: [{
+                label: 'Atribuições',
+                data: memberValues,
+                backgroundColor: '#198754',
+                borderRadius: 5
+            }]
+        },
+
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+
+            scales: {
+                x: {
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0
+                    }
+                }
+            },
+
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+
+</script>

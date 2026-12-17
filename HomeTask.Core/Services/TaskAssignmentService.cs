@@ -1,8 +1,8 @@
 ﻿using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
-using HomeTask.HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace HomeTask.HomeTask.Core.Services
 {
@@ -147,6 +147,75 @@ namespace HomeTask.HomeTask.Core.Services
                 throw;
             }
         }
+
+
+        public async Task<IEnumerable<TaskAssignmentPagedItem>> GetAllForExportAsync(
+            string sortBy,
+            string sortDirection,
+            string? filter)
+        {
+            var allowedSortFields = new[]
+            {
+        "TaskName",
+        "FamilyMemberName",
+        "AssignedAt",
+        "CompletedAt"
+    };
+
+            if (string.IsNullOrWhiteSpace(sortBy) ||
+                !allowedSortFields.Contains(
+                    sortBy,
+                    StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "Campo de ordenação inválido.");
+            }
+
+            if (string.IsNullOrWhiteSpace(sortDirection) ||
+                (!sortDirection.Equals(
+                    "asc",
+                    StringComparison.OrdinalIgnoreCase) &&
+                 !sortDirection.Equals(
+                    "desc",
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ArgumentException(
+                    "A ordenação deve ser 'asc' ou 'desc'.");
+            }
+
+            _logger.LogInformation(
+                "Iniciando consulta de atribuições para exportação. Ordenação: {SortBy}, Direção: {SortDirection}",
+                sortBy,
+                sortDirection);
+
+            try
+            {
+                _logger.LogDebug(
+                    "Entrando no repositório: consulta completa de atribuições para exportação.");
+
+                var assignments = (
+                    await _assignmentRepository.GetAllForExportAsync(
+                        sortBy,
+                        sortDirection,
+                        filter)
+                ).ToList();
+
+                _logger.LogInformation(
+                    "Consulta para exportação concluída. Total de atribuições: {Total}",
+                    assignments.Count);
+
+                return assignments;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Erro ao consultar atribuições para exportação.");
+
+                throw;
+            }
+        }
+
 
         public async Task<TaskAssignment?> GetByIdAsync(Guid id)
         {

@@ -1,8 +1,7 @@
 ﻿using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
-using HomeTask.HomeTask.Core.DTOs.Responses;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -92,6 +91,53 @@ namespace HomeTask.Api.Controllers
                 _logger.LogError(
                     exception,
                     "Erro inesperado ao consultar atribuições com paginação.");
+
+                throw;
+            }
+        }
+
+        [HttpGet("export")]
+        [ProducesResponseType(typeof(IEnumerable<TaskAssignmentPagedItem>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetAllForExport(
+    [FromQuery] string sortBy = "TaskName",
+    [FromQuery] string sortDirection = "asc",
+    [FromQuery] string? filter = null)
+        {
+            _logger.LogInformation(
+                "Requisição recebida para exportação de atribuições. Ordenação: {SortBy}, Direção: {SortDirection}",
+                sortBy,
+                sortDirection);
+
+            try
+            {
+                var assignments = await _assignmentService.GetAllForExportAsync(
+                    sortBy,
+                    sortDirection,
+                    filter);
+
+                _logger.LogInformation(
+                    "Exportação de atribuições consultada com sucesso. Total de registros: {Total}",
+                    assignments.Count());
+
+                return Ok(assignments);
+            }
+            catch (ArgumentException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Parâmetros inválidos na consulta de exportação de atribuições.");
+
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Parâmetros inválidos",
+                    exception.Message));
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Erro ao consultar atribuições para exportação.");
 
                 throw;
             }

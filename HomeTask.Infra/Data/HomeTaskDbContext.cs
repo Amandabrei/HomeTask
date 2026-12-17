@@ -27,8 +27,8 @@ namespace HomeTask.HomeTask.Infra.Data
 
                 entity.Property(x => x.Email)
                     .IsRequired(false)
-                    .HasMaxLength(254)
-                    .UseCollation("NOCASE");
+                    .HasMaxLength(254);
+
 
                 entity.HasIndex(x => x.Email)
                     .IsUnique();

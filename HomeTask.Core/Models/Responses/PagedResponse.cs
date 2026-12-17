@@ -1,4 +1,4 @@
-﻿namespace HomeTask.HomeTask.Core.DTOs.Responses
+﻿namespace HomeTask.Core.Models.Responses
 {
     public class PagedResponse<T>
     {

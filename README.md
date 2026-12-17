@@ -8,6 +8,8 @@ Aplicação web para organização de tarefas domésticas e familiares. O projet
 - ASP.NET Core Web API
 - ASP.NET Core MVC (frontend)
 - Entity Framework Core 10
+- PostgreSQL 16
+- Npgsql (provedor PostgreSQL para Entity Framework Core)
 - SQLite
 - Swagger / OpenAPI
 - Bootstrap
@@ -21,11 +23,12 @@ A solução está organizada em projetos com responsabilidades separadas:
 
 ```text
 HomeTask/
-├── HomeTask.Api/       # API REST, controllers e middleware
-├── HomeTask.Core/      # entidades, contratos, DTOs e regras de negócio
-├── HomeTask.Front/     # aplicação web MVC, views e integração com a API
-├── HomeTask.Infra/     # DbContext, migrations e repositórios
-├── HomeTask.Tests/     # testes automatizados
+├── HomeTask.Api/                    # API REST, controllers e middleware
+├── HomeTask.Core/                   # entidades, contratos, DTOs e regras de negócio
+├── HomeTask.Front/                  # aplicação web MVC, views e integração com a API
+├── HomeTask.Infra/                  # DbContext, migrations SQLite e repositórios
+├── HomeTask.PostgreSqlMigrations/   # migrations específicas do PostgreSQL
+├── HomeTask.Tests/                  # testes automatizados
 └── HomeTask.slnx
 ```
 
@@ -33,9 +36,10 @@ HomeTask/
 
 - **HomeTask.Api:** expõe os endpoints HTTP, configura a aplicação e registra o middleware de logging.
 - **HomeTask.Core:** concentra entidades, interfaces, DTOs e serviços com as regras de negócio.
-- **HomeTask.Infra:** implementa a persistência SQLite com Entity Framework Core, migrations e repositórios.
+- **HomeTask.Infra:** implementa persistência com Entity Framework Core, migrations SQLite e repositórios.
+- **HomeTask.PostgreSqlMigrations:** mantém as migrations específicas do PostgreSQL, separadas das migrations SQLite.
 - **HomeTask.Front:** disponibiliza a interface web em ASP.NET Core MVC e consome a API por meio de serviços HTTP.
-- **HomeTask.Tests:** contém testes automatizados para controllers, middleware, serviços e repositórios.
+- **HomeTask.Tests:** contém testes automatizados para controllers, middleware, serviços, repositórios e persistência.
 
 ## Funcionalidades
 
@@ -43,6 +47,7 @@ HomeTask/
 - Cadastro, consulta, edição e exclusão de tarefas.
 - Atribuição de tarefas aos membros da família.
 - Consulta e gerenciamento das atribuições.
+- Dashboard para acompanhamento das informações e atividades.
 - Paginação de listagens, com informações de total de registros e páginas.
 - Busca, filtros e ordenação nas listagens em que estão disponíveis.
 - Validações de dados, incluindo e-mail e número de WhatsApp dos membros.
@@ -74,19 +79,70 @@ As operações de listagem também oferecem paginação, filtros e ordenação c
 
 ## Persistência e migrations
 
-O projeto utiliza SQLite com Entity Framework Core. O contexto `HomeTaskDbContext` configura as entidades, relacionamentos, índices e restrições de integridade.
+O contexto `HomeTaskDbContext` configura as entidades, relacionamentos, índices e restrições de integridade. O provedor é selecionado explicitamente pelo ambiente:
 
-A migration inicial foi criada e aplicada ao banco de desenvolvimento. Para atualizar o banco a partir das migrations, execute na raiz da solução:
+| Ambiente | Provedor | Connection string |
+|---|---|---|
+| `Testing` | SQLite | Caminho temporário/local usado pelos testes; não requer segredo |
+| `Development` | PostgreSQL local | `ConnectionStrings:PostgreSqlLocal` |
+| `Production` | PostgreSQL da MonsterASP.NET, acessado pela API hospedada no Azure | `ConnectionStrings:PostgreSqlProduction` |
 
-```bash
-dotnet ef database update --project HomeTask.Infra --startup-project HomeTask.Api
+As migrations SQLite permanecem em `HomeTask.Infra`; as migrations PostgreSQL ficam em `HomeTask.PostgreSqlMigrations`. A API seleciona o assembly PostgreSQL somente com Npgsql. Não use migrations de um provedor no outro.
+
+A API **não aplica nem cria migrations no startup**. Alterações de esquema devem ser feitas explicitamente com `dotnet ef`.
+
+### Criar migrations PostgreSQL
+
+Configure o ambiente antes de executar os comandos. Em Development, a connection string é lida dos User Secrets ou da variável `ConnectionStrings__PostgreSqlLocal`. Em Production, defina `ConnectionStrings__PostgreSqlProduction` no ambiente do processo por uma fonte segura, como Azure Key Vault ou um gestor de segredos do pipeline. A connection string nunca deve ser colocada no comando ou em arquivo versionado.
+
+Em PowerShell, selecione Development e crie uma migration no projeto PostgreSQL:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef migrations add <NomeDaMigration> --project .\HomeTask.PostgreSqlMigrations\HomeTask.PostgreSqlMigrations.csproj --startup-project .\HomeTask.Api\HomeTask.Api.csproj --context HomeTaskDbContext --output-dir Migrations
 ```
 
-O banco legado foi preservado durante a adoção das migrations, com cópias locais de segurança. Arquivos de banco locais e resultados gerados não devem ser versionados.
+Para criar uma migration destinada à configuração de Production, selecione o ambiente e disponibilize sua connection string por variável de ambiente segura antes de executar:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Production"
+dotnet ef migrations add <NomeDaMigration> --project .\HomeTask.PostgreSqlMigrations\HomeTask.PostgreSqlMigrations.csproj --startup-project .\HomeTask.Api\HomeTask.Api.csproj --context HomeTaskDbContext --output-dir Migrations
+```
+
+### Aplicar migrations PostgreSQL manualmente
+
+Os comandos abaixo conectam ao banco e alteram o esquema. Confira o ambiente e a connection string antes de executá-los. A factory PostgreSQL usa `PostgreSqlLocal` em Development (User Secrets ou `ConnectionStrings__PostgreSqlLocal`) e `PostgreSqlProduction` em Production (`ConnectionStrings__PostgreSqlProduction` fornecida por configuração segura):
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --project .\HomeTask.PostgreSqlMigrations\HomeTask.PostgreSqlMigrations.csproj --startup-project .\HomeTask.Api\HomeTask.Api.csproj --context HomeTaskDbContext
+```
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Production"
+# Disponibilize ConnectionStrings__PostgreSqlProduction por uma fonte segura antes deste comando.
+dotnet ef database update --project .\HomeTask.PostgreSqlMigrations\HomeTask.PostgreSqlMigrations.csproj --startup-project .\HomeTask.Api\HomeTask.Api.csproj --context HomeTaskDbContext
+```
+
+### Configuração local
+
+A API carrega User Secrets em `Development`. O identificador já está configurado nos projetos da API e da Infra para que a API e as ferramentas de design-time compartilhem o mesmo armazenamento. Configure a connection string fornecida pelo PostgreSQL local sem colocá-la em arquivos versionados:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:PostgreSqlLocal" "<connection-string-do-PostgreSQL-local>" --project .\HomeTask.Api\HomeTask.Api.csproj
+```
+
+A factory de design-time PostgreSQL lê essa mesma chave do User Secrets ou da variável de ambiente `ConnectionStrings__PostgreSqlLocal`.
+
+### Configuração de produção
+
+No Azure App Service, crie o App Setting `ConnectionStrings__PostgreSqlProduction` com a connection string fornecida pela MonsterASP.NET. Para evitar armazenar o segredo diretamente no App Setting, configure-o como uma referência do Azure Key Vault; o valor resolvido é lido pela configuração padrão do ASP.NET Core. Não configure a connection string de produção em `appsettings*.json`, `launchSettings.json` ou no código.
+
+A API não aplica migrations automaticamente no startup. Os testes automatizados usam bancos SQLite temporários e isolados; quando for necessário atualizar o esquema SQLite, os testes de infraestrutura aplicam migrations explicitamente somente aos bancos temporários. Antes de qualquer atualização PostgreSQL, confirme o ambiente e use exclusivamente as migrations do provedor correspondente. Arquivos de banco locais e resultados gerados não devem ser versionados.
 
 ## Como executar
 
-Pré-requisito: .NET SDK 10.
+Pré-requisito: .NET SDK 10 e PostgreSQL local configurado para Development.
 
 Na raiz do repositório, restaure e compile a solução:
 
@@ -95,10 +151,12 @@ dotnet restore
 dotnet build HomeTask.slnx
 ```
 
-Inicie a API em um terminal:
+Inicie a API em um terminal, selecionando explicitamente o ambiente Development:
 
 ```bash
-dotnet run --project HomeTask.Api/HomeTask.Api.csproj --no-launch-profile
+ASPNETCORE_ENVIRONMENT=Development dotnet run \
+  --project HomeTask.Api/HomeTask.Api.csproj \
+  --no-launch-profile
 ```
 
 Inicie o frontend em outro terminal:
@@ -125,9 +183,10 @@ Os controllers também documentam os tipos de resposta e os respectivos códigos
 
 Os testes são implementados com xUnit e cobrem diferentes camadas da solução:
 
-- **API:** controllers e middleware de logging.
+- **API:** controllers, inicialização da aplicação e middleware de logging.
 - **Core:** serviços e regras de negócio.
 - **Infra:** repositórios, contexto e persistência com SQLite.
+- **PostgreSQL:** migrations e configuração de persistência.
 
 Para executar todos os testes:
 
@@ -135,7 +194,7 @@ Para executar todos os testes:
 dotnet test HomeTask.slnx
 ```
 
-**Resultado validado em 14/12/2026:** 196 testes aprovados, 0 falhas e 0 testes ignorados.
+**Resultado validado em 17/12/2026:** 249 testes aprovados, 0 falhas e 0 testes ignorados.
 
 ## Cobertura de código (Coverlet)
 
@@ -169,22 +228,16 @@ start TestResults/CoverageReport/index.html
 
 ### Resultados de cobertura
 
-**Resultado validado em 14/12/2026:**
+**Resultado validado em 17/12/2026:**
 
 | Indicador | Resultado |
 |---|---:|
-| Cobertura de linhas | **97,1%** |
-| Cobertura de branches | **100%** |
-| Linhas cobertas | 2.011 de 2.069 |
-| Branches cobertos | 158 de 158 |
+| Cobertura de linhas | **97,97%** |
+| Cobertura de branches | **93,85%** |
+| Linhas cobertas | 2.808 de 2.866 |
+| Branches cobertos | 229 de 244 |
 
-Cobertura de linhas por projeto:
-
-| Projeto | Cobertura |
-|---|---:|
-| HomeTask.Api | 91,1% |
-| HomeTask.Core | 99,5% |
-| HomeTask.Infra | 98,6% |
+A cobertura considera a execução completa da suíte de testes da solução, sem filtros ou exclusões.
 
 No relatório, observe principalmente:
 
@@ -201,4 +254,4 @@ rm -rf TestResults
 
 ## Próximas evoluções
 
-Consulte as issues e o planejamento do repositório para acompanhar as próximas melhorias.
+Anotadas no meu caderno, rs. Em busca de melhorias, aceito sugestões.

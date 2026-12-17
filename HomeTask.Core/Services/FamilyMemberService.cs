@@ -1,5 +1,5 @@
 ﻿using HomeTask.Core.Domain.Entities;
-using HomeTask.HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;

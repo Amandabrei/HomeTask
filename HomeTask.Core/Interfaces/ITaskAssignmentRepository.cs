@@ -1,5 +1,5 @@
 ﻿using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 
 namespace HomeTask.HomeTask.Core.Interfaces
 {
@@ -26,5 +26,10 @@ namespace HomeTask.HomeTask.Core.Interfaces
                 string sortBy,
                 string sortDirection,
                 string? filter);
+
+        Task<IEnumerable<TaskAssignmentPagedItem>> GetAllForExportAsync(
+            string sortBy,
+            string sortDirection,
+            string? filter);
     }
 }

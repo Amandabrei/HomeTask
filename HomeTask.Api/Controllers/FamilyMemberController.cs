@@ -2,9 +2,9 @@
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
-using HomeTask.HomeTask.Core.DTOs.Responses;
 using Microsoft.AspNetCore.Mvc;
 using static HomeTask.HomeTask.Core.Services.FamilyMemberService;
+using HomeTask.Core.Models.Responses;
 
 namespace HomeTask.HomeTask.Api.Controllers
 {

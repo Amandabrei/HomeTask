@@ -1,4 +1,5 @@
 ﻿using System.Net.Http.Json;
+using HomeTask.Front.Models;
 using HomeTask.Front.Models.Tasks;
 
 namespace HomeTask.Front.Services;
@@ -16,6 +17,30 @@ public class TaskListApiService
     {
         return await _httpClient.GetFromJsonAsync<List<TaskListResponseModel>>(
             "api/TaskList") ?? [];
+    }
+
+    public async Task<PagedResponseModel<TaskListResponseModel>> GetPagedAsync(
+    int page,
+    int pageSize,
+    string sortBy,
+    string sortDirection,
+    string? filter)
+    {
+        var url =
+            $"api/TaskList/paged" +
+            $"?page={page}" +
+            $"&pageSize={pageSize}" +
+            $"&sortBy={Uri.EscapeDataString(sortBy)}" +
+            $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            url += $"&filter={Uri.EscapeDataString(filter)}";
+        }
+
+        return await _httpClient.GetFromJsonAsync<
+            PagedResponseModel<TaskListResponseModel>>(url)
+            ?? new PagedResponseModel<TaskListResponseModel>();
     }
 
     public async Task<TaskListResponseModel?> GetByIdAsync(Guid id)

@@ -1,5 +1,5 @@
 using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
@@ -18,6 +18,15 @@ public class ServiceFailurePathTests
     }
 
     [Fact]
+    public async Task TaskService_GetPagedAsyncRethrowsRepositoryFailure()
+    {
+        var service = CreateTaskService("GetPagedAsync");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GetPagedAsync(1, 10, "NameTask", "asc", null));
+    }
+
+    [Fact]
     public async Task TaskService_GetByIdAsyncRethrowsRepositoryFailure()
     {
         var service = CreateTaskService("GetByIdAsync");
@@ -31,7 +40,7 @@ public class ServiceFailurePathTests
         var service = CreateTaskService("AddAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.AddAsync(new TaskList("Tarefa", null, DateTime.UtcNow.AddDays(1))));
+            service.AddAsync(new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))));
     }
 
     [Fact]
@@ -40,7 +49,7 @@ public class ServiceFailurePathTests
         var service = CreateTaskService("UpdateAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.UpdateAsync(new TaskList("Tarefa", null, DateTime.UtcNow.AddDays(1))));
+            service.UpdateAsync(new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))));
     }
 
     [Fact]
@@ -99,6 +108,15 @@ public class ServiceFailurePathTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.GetPagedAsync(1, 10, "TaskName", "asc", null));
+    }
+
+    [Fact]
+    public async Task TaskAssignmentService_GetAllForExportAsyncRethrowsRepositoryFailure()
+    {
+        var (service, _, _, _) = CreateTaskAssignmentService("GetAllForExportAsync");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.GetAllForExportAsync("TaskName", "asc", null));
     }
 
     [Theory]
@@ -179,7 +197,7 @@ public class ServiceFailurePathTests
     private static (TaskAssignmentService Service, TaskList Task, FamilyMember Member, TaskAssignment Assignment)
         CreateTaskAssignmentService(string failureMethod)
     {
-        var task = new TaskList("Tarefa", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var assignment = new TaskAssignment(task.Id, member.Id);
         var taskRepository = new InMemoryTaskRepository();
@@ -204,10 +222,18 @@ public class ServiceFailurePathTests
 
     private sealed class FaultingTaskRepository(string failureMethod) : ITaskRepository
     {
-        private readonly TaskList _task = new("Existing", null, DateTime.UtcNow.AddDays(1));
+        private readonly TaskList _task = new("Existing", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
 
         public Task<IEnumerable<TaskList>> GetAllAsync() =>
             ResultOrFailure<IEnumerable<TaskList>>("GetAllAsync", [_task]);
+
+        public Task<(IEnumerable<TaskList> Data, int TotalRecords)> GetPagedAsync(
+            int page,
+            int pageSize,
+            string sortBy,
+            string sortDirection,
+            string? filter) =>
+            ResultOrFailure<(IEnumerable<TaskList>, int)>("GetPagedAsync", ([_task], 1));
 
         public Task<TaskList?> GetByIdAsync(Guid id) =>
             ResultOrFailure<TaskList?>("GetByIdAsync", _task);
@@ -264,6 +290,12 @@ public class ServiceFailurePathTests
         {
             return ResultOrFailure<(IEnumerable<TaskAssignmentPagedItem>, int)>("GetPagedAsync", ([], 0));
         }
+
+        public Task<IEnumerable<TaskAssignmentPagedItem>> GetAllForExportAsync(
+            string sortBy,
+            string sortDirection,
+            string? filter) =>
+            ResultOrFailure<IEnumerable<TaskAssignmentPagedItem>>("GetAllForExportAsync", []);
 
         private Task<T> ResultOrFailure<T>(string operation, T result)
         {

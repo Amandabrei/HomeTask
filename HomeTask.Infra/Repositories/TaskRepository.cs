@@ -19,6 +19,66 @@ namespace HomeTask.HomeTask.Infra.Repositories
             return await _context.Tasks.ToListAsync();
         }
 
+
+        public async Task<(IEnumerable<TaskList> Data, int TotalRecords)>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter)
+        {
+            var query = _context.Tasks.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(filter))
+            {
+                query = query.Where(task =>
+                    EF.Functions.Like(task.NameTask, $"%{filter.Trim()}%"));
+            }
+
+            var descending = sortDirection.Equals(
+                "desc",
+                StringComparison.OrdinalIgnoreCase);
+
+            query = sortBy.ToLowerInvariant() switch
+            {
+                "nametask" => descending
+                    ? query.OrderByDescending(task => task.NameTask)
+                    : query.OrderBy(task => task.NameTask),
+
+                "description" => descending
+                    ? query.OrderByDescending(task => task.Description)
+                    : query.OrderBy(task => task.Description),
+
+                "createdat" => descending
+                    ? query.OrderByDescending(task => task.CreatedAt)
+                    : query.OrderBy(task => task.CreatedAt),
+
+                "duedate" => descending
+                    ? query.OrderByDescending(task => task.DueDate)
+                    : query.OrderBy(task => task.DueDate),
+
+                "status" => descending
+                    ? query.OrderByDescending(task => task.Status)
+                    : query.OrderBy(task => task.Status),
+
+                "isactive" => descending
+                    ? query.OrderByDescending(task => task.IsActive)
+                    : query.OrderBy(task => task.IsActive),
+
+                _ => query.OrderBy(task => task.NameTask)
+            };
+
+            var totalRecords = await query.CountAsync();
+
+            var data = await query
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (data, totalRecords);
+        }
+
         public async Task<TaskList?> GetByIdAsync(Guid id)
         {
             return await _context.Tasks

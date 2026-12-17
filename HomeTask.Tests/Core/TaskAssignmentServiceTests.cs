@@ -25,8 +25,8 @@ public class TaskAssignmentServiceTests
     [Fact]
     public async Task GetPagedAsync_FiltersByRelatedNamesAndAppliesOrderingAndPagination()
     {
-        var laundryTask = new TaskList("Laundry", "Wash clothes", DateTime.UtcNow.AddDays(1));
-        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateTime.UtcNow.AddDays(2));
+        var laundryTask = new TaskList("Laundry", "Wash clothes", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateOnly.FromDateTime(DateTime.Today).AddDays(2));
         var ana = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var bia = new FamilyMember("Bia", "bia@example.com", "5511999990002");
         _taskRepository.Tasks.AddRange([laundryTask, kitchenTask]);
@@ -55,10 +55,12 @@ public class TaskAssignmentServiceTests
         Assert.Equal(taskNameMatch.Id, taskMatch.Id);
         Assert.Equal("Laundry", taskMatch.TaskName);
         Assert.Equal("Bia", taskMatch.FamilyMemberName);
+        Assert.Equal(laundryTask.DueDate, taskMatch.TaskDueDate);
         Assert.Equal(1, byTaskName.TotalRecords);
 
         var memberMatch = Assert.Single(byMemberName.Data);
         Assert.Equal(memberNameMatch.Id, memberMatch.Id);
+        Assert.Equal(kitchenTask.DueDate, memberMatch.TaskDueDate);
         Assert.Equal(1, byMemberName.TotalRecords);
 
         Assert.Equal(3, paged.TotalRecords);
@@ -67,9 +69,48 @@ public class TaskAssignmentServiceTests
     }
 
     [Fact]
+    public async Task GetAllForExportAsync_FiltersByRelatedNamesSortsAndReturnsAllMatches()
+    {
+        var laundryTask = new TaskList("Laundry", "Wash clothes", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var kitchenTask = new TaskList("Kitchen", "Clean kitchen", DateOnly.FromDateTime(DateTime.Today).AddDays(2));
+        var ana = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        var bia = new FamilyMember("Bia", "bia@example.com", "5511999990002");
+        _taskRepository.Tasks.AddRange([laundryTask, kitchenTask]);
+        _memberRepository.Members.AddRange([ana, bia]);
+
+        var taskNameMatch = new TaskAssignment(laundryTask.Id, bia.Id)
+        {
+            AssignedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        };
+        var memberNameMatch = new TaskAssignment(kitchenTask.Id, ana.Id)
+        {
+            AssignedAt = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc)
+        };
+        var unrelated = new TaskAssignment(kitchenTask.Id, bia.Id)
+        {
+            AssignedAt = new DateTime(2025, 12, 31, 0, 0, 0, DateTimeKind.Utc)
+        };
+        _assignmentRepository.Assignments.AddRange([taskNameMatch, memberNameMatch, unrelated]);
+
+        var byTaskName = await CreateService().GetAllForExportAsync("TaskName", "asc", "laund");
+        var byMemberName = await CreateService().GetAllForExportAsync("TaskName", "asc", "ANA");
+        var all = await CreateService().GetAllForExportAsync("AssignedAt", "desc", null);
+
+        var taskNameExport = Assert.Single(byTaskName);
+        Assert.Equal(taskNameMatch.Id, taskNameExport.Id);
+        Assert.Equal(laundryTask.DueDate, taskNameExport.TaskDueDate);
+        var memberNameExport = Assert.Single(byMemberName);
+        Assert.Equal(memberNameMatch.Id, memberNameExport.Id);
+        Assert.Equal(kitchenTask.DueDate, memberNameExport.TaskDueDate);
+        Assert.Equal(
+            [memberNameMatch.Id, taskNameMatch.Id, unrelated.Id],
+            all.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task AddAsync_ExistingTaskAndMember_PersistsAssignment()
     {
-        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var assignment = new TaskAssignment(task.Id, member.Id);
         _taskRepository.Tasks.Add(task);
@@ -101,7 +142,7 @@ public class TaskAssignmentServiceTests
     [Fact]
     public async Task AddAsync_MissingFamilyMember_ThrowsKeyNotFoundException()
     {
-        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _taskRepository.Tasks.Add(task);
         var assignment = new TaskAssignment(task.Id, Guid.NewGuid());
 
@@ -161,7 +202,7 @@ public class TaskAssignmentServiceTests
     [Fact]
     public async Task GetByTaskIdAsync_ExistingTask_ReturnsOnlyItsAssignments()
     {
-        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var matching = new TaskAssignment(task.Id, member.Id);
         var otherTaskAssignment = new TaskAssignment(Guid.NewGuid(), member.Id);
@@ -201,7 +242,7 @@ public class TaskAssignmentServiceTests
     [Fact]
     public async Task UpdateAsync_ValidReferences_PersistsUpdatedAssignment()
     {
-        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var existing = new TaskAssignment(Guid.NewGuid(), Guid.NewGuid());
         var updated = new TaskAssignment(task.Id, member.Id) { Id = existing.Id };
@@ -249,7 +290,7 @@ public class TaskAssignmentServiceTests
     [Fact]
     public async Task UpdateAsync_MissingFamilyMember_ThrowsKeyNotFoundException()
     {
-        var task = new TaskList("Vacuum", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _taskRepository.Tasks.Add(task);
         var assignment = new TaskAssignment(task.Id, Guid.NewGuid());
 

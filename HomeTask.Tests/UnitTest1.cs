@@ -24,7 +24,7 @@ public class EntityTests
     [Fact]
     public void TaskListConstructor_InitializesPendingActiveTask()
     {
-        var dueDate = DateTime.UtcNow.AddDays(1);
+        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
         var before = DateTime.UtcNow;
 
         var task = new TaskList("Lavar louça", "Após o jantar", dueDate);
