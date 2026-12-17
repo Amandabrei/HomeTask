@@ -1,5 +1,4 @@
 using HomeTask.Core.Domain.Entities;
-using HomeTask.Core.DTOs.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using HomeTask.HomeTask.Infra.Data;
 using Microsoft.EntityFrameworkCore;

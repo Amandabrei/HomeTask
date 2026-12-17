@@ -1,31 +1,29 @@
 ﻿using HomeTask.Core.Domain.Entities;
+using Microsoft.Extensions.Logging;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
+using HomeTask.Core.Models.Responses;
 
 namespace HomeTask.Api.Controllers
 {
-    /// <summary>
-    /// Gerencia o cadastro, consulta, atualização e exclusão de tarefas.
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     public class TaskListController : ControllerBase
     {
         private readonly TaskService _taskService;
 
-        /// <summary>
-        /// Inicializa o controller de tarefas.
-        /// </summary>
-        public TaskListController(TaskService taskService)
+        private readonly ILogger<TaskListController> _logger;
+
+        public TaskListController(
+            TaskService taskService,
+            ILogger<TaskListController> logger)
         {
             _taskService = taskService;
+            _logger = logger;
         }
 
-        /// <summary>
-        /// Retorna todas as tarefas cadastradas.
-        /// </summary>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<TaskListResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
@@ -37,10 +35,73 @@ namespace HomeTask.Api.Controllers
             return Ok(response);
         }
 
-        /// <summary>
-        /// Busca uma tarefa pelo identificador.
-        /// </summary>
-        [HttpGet("{id}")]
+
+        [HttpGet("paged")]
+        [ProducesResponseType(typeof(PagedResponse<TaskListResponse>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetPaged(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortBy = "NameTask",
+            [FromQuery] string sortDirection = "asc",
+            [FromQuery] string? filter = null)
+        {
+            _logger.LogInformation(
+                "Recebida solicitação de consulta paginada de tarefas. Page: {Page}, PageSize: {PageSize}, SortBy: {SortBy}, SortDirection: {SortDirection}, Filter: {Filter}",
+                page,
+                pageSize,
+                sortBy,
+                sortDirection,
+                filter);
+
+            try
+            {
+                var result = await _taskService.GetPagedAsync(
+                    page,
+                    pageSize,
+                    sortBy,
+                    sortDirection,
+                    filter);
+
+                var response = new PagedResponse<TaskListResponse>
+                {
+                    Page = result.Page,
+                    PageSize = result.PageSize,
+                    TotalRecords = result.TotalRecords,
+                    TotalPages = result.TotalPages,
+                    Data = result.Data.Select(MapToResponse).ToList()
+                };
+
+                _logger.LogInformation(
+                    "Consulta paginada de tarefas concluída. Page: {Page}, TotalRecords: {TotalRecords}, TotalPages: {TotalPages}",
+                    response.Page,
+                    response.TotalRecords,
+                    response.TotalPages);
+
+                return Ok(response);
+            }
+            catch (ArgumentException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Parâmetros inválidos na consulta paginada de tarefas.");
+
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Parâmetros inválidos",
+                    exception.Message));
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Erro inesperado ao consultar tarefas com paginação.");
+
+                throw;
+            }
+        }
+
+        [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(Guid id)
@@ -58,9 +119,6 @@ namespace HomeTask.Api.Controllers
             return Ok(MapToResponse(task));
         }
 
-        /// <summary>
-        /// Cadastra uma nova tarefa.
-        /// </summary>
         [HttpPost]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -93,10 +151,7 @@ namespace HomeTask.Api.Controllers
             }
         }
 
-        /// <summary>
-        /// Atualiza os dados de uma tarefa existente.
-        /// </summary>
-        [HttpPut("{id}")]
+        [HttpPut("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -133,10 +188,7 @@ namespace HomeTask.Api.Controllers
             }
         }
 
-        /// <summary>
-        /// Atualiza somente o status de uma tarefa.
-        /// </summary>
-        [HttpPatch("{id}/status")]
+        [HttpPatch("{id:guid}/status")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -170,10 +222,7 @@ namespace HomeTask.Api.Controllers
             }
         }
 
-        /// <summary>
-        /// Exclui uma tarefa pelo identificador.
-        /// </summary>
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(Guid id)
@@ -193,9 +242,6 @@ namespace HomeTask.Api.Controllers
             return NoContent();
         }
 
-        /// <summary>
-        /// Converte a entidade em DTO de resposta.
-        /// </summary>
         private static TaskListResponse MapToResponse(TaskList task)
         {
             return new TaskListResponse
@@ -210,9 +256,6 @@ namespace HomeTask.Api.Controllers
             };
         }
 
-        /// <summary>
-        /// Cria uma resposta padronizada para erros da API.
-        /// </summary>
         private static ProblemDetails CreateProblemDetails(
             int status,
             string title,

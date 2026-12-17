@@ -1,4 +1,5 @@
 ﻿using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -48,6 +49,108 @@ namespace HomeTask.HomeTask.Core.Services
             }
         }
 
+
+        public async Task<PagedResponse<TaskList>>
+            GetPagedAsync(
+                int page,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string? filter)
+        {
+            _logger.LogInformation(
+                "Iniciando consulta paginada de tarefas.");
+
+            try
+            {
+                if (page < 1)
+                {
+                    throw new ArgumentException(
+                        "A página precisa ser maior que zero.");
+                }
+
+                if (pageSize < 1 || pageSize > 100)
+                {
+                    throw new ArgumentException(
+                        "O tamanho da página deve ser entre 1 e 100.");
+                }
+
+                var allowedSortFields = new[]
+                {
+            "NameTask",
+            "Description",
+            "CreatedAt",
+            "DueDate",
+            "Status",
+            "IsActive"
+        };
+
+                if (!allowedSortFields.Contains(
+                    sortBy,
+                    StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "Campo de ordenação inválido.");
+                }
+
+                if (!sortDirection.Equals(
+                    "asc",
+                    StringComparison.OrdinalIgnoreCase) &&
+                    !sortDirection.Equals(
+                    "desc",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "A ordenação deve ser 'asc' ou 'desc'.");
+                }
+
+                _logger.LogDebug(
+                    "Entrando no repositório: consulta paginada de tarefas.");
+
+                var (tasks, totalRecords) =
+                    await _taskRepository.GetPagedAsync(
+                        page,
+                        pageSize,
+                        sortBy,
+                        sortDirection,
+                        filter);
+
+                var totalPages = (int)Math.Ceiling(
+                    (double)totalRecords / pageSize);
+
+                _logger.LogInformation(
+                    "Saída do repositório: consulta paginada concluída. Página: {Page}, Total de registros: {TotalRecords}",
+                    page,
+                    totalRecords);
+
+                return new PagedResponse<TaskList>
+                {
+                    Page = page,
+                    PageSize = pageSize,
+                    TotalRecords = totalRecords,
+                    TotalPages = totalPages,
+                    Data = tasks.ToList()
+                };
+            }
+            catch (ArgumentException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Consulta paginada de tarefas não realizada devido a parâmetros inválidos.");
+
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Erro ao consultar tarefas de forma paginada.");
+
+                throw;
+            }
+        }
+
+
         public async Task<TaskList?> GetByIdAsync(Guid id)
         {
             _logger.LogInformation(
@@ -96,7 +199,7 @@ namespace HomeTask.HomeTask.Core.Services
                         "O nome da tarefa é obrigatório.");
                 }
 
-                if (task.DueDate < DateTime.UtcNow)
+                if (task.DueDate < DateOnly.FromDateTime(DateTime.Now))
                 {
                     _logger.LogWarning(
                         "Cadastro não realizado: data de vencimento no passado.");
@@ -150,7 +253,7 @@ namespace HomeTask.HomeTask.Core.Services
                         "O nome da tarefa é obrigatório.");
                 }
 
-                if (task.DueDate < DateTime.UtcNow)
+                if (task.DueDate < DateOnly.FromDateTime(DateTime.Now))
                 {
                     _logger.LogWarning(
                         "Atualização não realizada: data de vencimento no passado. ID: {TaskId}",

@@ -53,11 +53,27 @@
             </p>
         </div>
 
-        <a asp-controller="TaskAssignments"
-           asp-action="Create"
-           class="btn ht-btn-primary">
-            + Nova atribuição
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+
+            <a asp-controller="TaskAssignments"
+               asp-action="Export"
+               asp-route-filter="@currentFilter"
+               asp-route-sortBy="@currentSort"
+               asp-route-sortDirection="@currentDirection"
+               class="btn btn-outline-success">
+
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+                Exportar CSV
+            </a>
+
+            <a asp-controller="TaskAssignments"
+               asp-action="Create"
+               class="btn ht-btn-primary">
+                + Nova atribuição
+            </a>
+
+        </div>
+
     </div>
 
     <div class="card shadow-sm mb-4">
@@ -222,12 +238,6 @@
                             <td>@assignment.TaskName</td>
 
                             <td>@assignment.FamilyMemberName</td>
-
-                            <td>
-                                @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(assignment.AssignedAt, DateTimeKind.Utc),
-     brasiliaTimeZone
- ).ToString("dd/MM/yyyy")
-                            </td>
 
                             <td>
                                 @assignedAtBrasilia.ToString("dd/MM/yyyy HH:mm")

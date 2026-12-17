@@ -27,14 +27,14 @@ public class TaskListControllerBoundaryTests
     public async Task UpdatePastDueTaskReturnsBadRequest()
     {
         var repository = new InMemoryTaskRepository();
-        var task = new TaskList("Tarefa", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         repository.Tasks.Add(task);
         var controller = CreateController(repository);
 
         var result = Assert.IsType<BadRequestObjectResult>(await controller.Update(task.Id, new TaskListUpdateRequest
         {
             NameTask = "Tarefa atualizada",
-            DueDate = DateTime.UtcNow.AddDays(-1)
+            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(-1)
         }));
         var problem = Assert.IsType<ProblemDetails>(result.Value);
 
@@ -46,7 +46,7 @@ public class TaskListControllerBoundaryTests
     public async Task UpdateStatusForExistingTaskReturnsNoContentAndPersistsStatus()
     {
         var repository = new InMemoryTaskRepository();
-        var task = new TaskList("Tarefa", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         repository.Tasks.Add(task);
         var controller = CreateController(repository);
 
@@ -61,6 +61,8 @@ public class TaskListControllerBoundaryTests
 
     private static TaskListController CreateController(InMemoryTaskRepository repository)
     {
-        return new TaskListController(new TaskService(repository, NullLogger<TaskService>.Instance));
+        return new TaskListController(
+            new TaskService(repository, NullLogger<TaskService>.Instance),
+            NullLogger<TaskListController>.Instance);
     }
 }

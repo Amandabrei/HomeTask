@@ -18,6 +18,7 @@
     <ProjectReference Include="..\HomeTask.Api\HomeTask.Api.csproj" />
     <ProjectReference Include="..\HomeTask.Core\HomeTask.Core.csproj" />
     <ProjectReference Include="..\HomeTask.Infra\HomeTask.Infra.csproj" />
+    <ProjectReference Include="..\HomeTask.PostgreSqlMigrations\HomeTask.PostgreSqlMigrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

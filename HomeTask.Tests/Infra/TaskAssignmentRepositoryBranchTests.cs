@@ -28,6 +28,64 @@ public class TaskAssignmentRepositoryBranchTests
         var first = Assert.Single(result.Data);
         Assert.Equal(3, result.TotalRecords);
         Assert.Equal(records[expectedFirstTask].Task.NameTask, first.TaskName);
+        Assert.Equal(records[expectedFirstTask].Task.DueDate, first.TaskDueDate);
+    }
+
+    [Fact]
+    public async Task GetAllForExportAsync_FiltersByRelatedNamesSortsAndReturnsAllMatches()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        await AddAssignmentsAsync(database.Context);
+
+        var byTaskName = await repository.GetAllForExportAsync("TaskName", "asc", "alp");
+        var byFamilyMemberName = await repository.GetAllForExportAsync("TaskName", "asc", "zoe");
+        var all = await repository.GetAllForExportAsync("AssignedAt", "desc", null);
+        var whitespaceFilter = await repository.GetAllForExportAsync("TaskName", "asc", "   ");
+        var noMatches = await repository.GetAllForExportAsync("TaskName", "asc", "no such task or member");
+
+        var taskNameMatch = Assert.Single(byTaskName);
+        Assert.Equal("Alpha", taskNameMatch.TaskName);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), taskNameMatch.TaskDueDate);
+        var familyMemberMatch = Assert.Single(byFamilyMemberName);
+        Assert.Equal("Alpha", familyMemberMatch.TaskName);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), familyMemberMatch.TaskDueDate);
+        Assert.Equal(new[] { "Alpha", "Beta", "Zulu" }, all.Select(item => item.TaskName));
+        Assert.Equal(
+            new DateOnly?[]
+            {
+                DateOnly.FromDateTime(DateTime.Today).AddDays(3),
+                DateOnly.FromDateTime(DateTime.Today).AddDays(2),
+                DateOnly.FromDateTime(DateTime.Today).AddDays(1)
+            },
+            all.Select(item => item.TaskDueDate));
+        Assert.Equal(3, whitespaceFilter.Count());
+        Assert.Empty(noMatches);
+    }
+
+    [Theory]
+    [InlineData("TaskName", "asc", "Alpha")]
+    [InlineData("TaskName", "desc", "Zulu")]
+    [InlineData("FamilyMemberName", "asc", "Zulu")]
+    [InlineData("FamilyMemberName", "desc", "Alpha")]
+    [InlineData("AssignedAt", "asc", "Zulu")]
+    [InlineData("AssignedAt", "desc", "Alpha")]
+    [InlineData("CompletedAt", "asc", "Zulu")]
+    [InlineData("CompletedAt", "desc", "Alpha")]
+    [InlineData("Unsupported", "desc", "Alpha")]
+    public async Task GetAllForExportAsync_SortsEverySupportedFieldAndUsesFallback(
+        string sortBy,
+        string sortDirection,
+        string expectedFirstTask)
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        await AddAssignmentsAsync(database.Context);
+
+        var result = await repository.GetAllForExportAsync(sortBy, sortDirection, null);
+
+        Assert.Equal(3, result.Count());
+        Assert.Equal(expectedFirstTask, result.First().TaskName);
     }
 
     [Fact]
@@ -81,9 +139,9 @@ public class TaskAssignmentRepositoryBranchTests
     {
         var tasks = new[]
         {
-            new TaskList("Alpha", null, DateTime.UtcNow.AddDays(1)),
-            new TaskList("Beta", null, DateTime.UtcNow.AddDays(1)),
-            new TaskList("Zulu", null, DateTime.UtcNow.AddDays(1))
+            new TaskList("Alpha", null, DateOnly.FromDateTime(DateTime.Today).AddDays(3)),
+            new TaskList("Beta", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2)),
+            new TaskList("Zulu", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))
         };
         var members = new[]
         {

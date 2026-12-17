@@ -43,7 +43,7 @@ public class TaskAssignmentControllerTests
     [Fact]
     public async Task Update_MissingFamilyMemberReference_ReturnsNotFoundProblemDetails()
     {
-        var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _taskRepository.Tasks.Add(task);
         var assignment = new TaskAssignment(task.Id, Guid.NewGuid());
         _assignmentRepository.Assignments.Add(assignment);
@@ -63,7 +63,7 @@ public class TaskAssignmentControllerTests
     [Fact]
     public async Task Update_ValidReferences_ReturnsNoContent()
     {
-        var task = new TaskList("Lavar louça", null, DateTime.UtcNow.AddDays(1));
+        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
         var assignment = new TaskAssignment(task.Id, member.Id);
         _taskRepository.Tasks.Add(task);

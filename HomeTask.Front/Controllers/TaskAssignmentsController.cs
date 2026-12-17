@@ -3,6 +3,7 @@ using HomeTask.Front.Models.TaskAssignments;
 using HomeTask.Front.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Text;
 
 namespace HomeTask.Front.Controllers;
 
@@ -30,16 +31,10 @@ public class TaskAssignmentsController : Controller
         var members = await _familyMemberApiService.GetAllAsync();
 
         ViewBag.Tasks = new SelectList(
-            tasks,
-            "Id",
-            "NameTask",
-            selectedTaskId);
+            tasks, "Id", "NameTask", selectedTaskId);
 
         ViewBag.FamilyMembers = new SelectList(
-            members,
-            "Id",
-            "Name",
-            selectedMemberId);
+            members, "Id", "Name", selectedMemberId);
     }
 
     private async Task<List<TaskAssignmentResponseModel>> AddNamesAsync(
@@ -65,11 +60,8 @@ public class TaskAssignmentsController : Controller
             assignment.TaskName =
                 task?.NameTask ?? "Tarefa não encontrada";
 
-            assignment.TaskDescription =
-                task?.Description;
-
-            assignment.TaskDueDate =
-                task?.DueDate;
+            assignment.TaskDescription = task?.Description;
+            assignment.TaskDueDate = task?.DueDate;
         }
 
         return assignments;
@@ -83,20 +75,119 @@ public class TaskAssignmentsController : Controller
         string? filter = null)
     {
         var assignments = await _assignmentApiService.GetPagedAsync(
-            page,
-            pageSize,
-            sortBy,
-            sortDirection,
-            filter);
+            page, pageSize, sortBy, sortDirection, filter);
 
         return View(assignments);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Export(
+        string sortBy = "TaskName",
+        string sortDirection = "asc",
+        string? filter = null)
+    {
+        var assignments = await _assignmentApiService.GetAllForExportAsync(
+            sortBy, sortDirection, filter);
+
+        assignments = await AddNamesAsync(assignments);
+
+        var csv = BuildCsv(assignments);
+
+        var fileName =
+            $"HomeTask_Relatorio_Atribuicoes_{DateTime.Now:yyyy-MM-dd}.csv";
+
+        var bytes = Encoding.UTF8.GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes(csv))
+            .ToArray();
+
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
+    private static string BuildCsv(
+        List<TaskAssignmentResponseModel> assignments)
+    {
+        var builder = new StringBuilder();
+
+        builder.AppendLine(
+            "ID;Tarefa;Descrição;Membro;ID da Lista;Data de Atribuição;Data de Conclusão;Status;Data Limite");
+
+        foreach (var item in assignments)
+        {
+            var status = item.CompletedAt.HasValue
+                ? "Concluída"
+                : "Pendente";
+
+            var values = new[]
+            {
+                item.Id.ToString(),
+                item.TaskName,
+                item.TaskDescription,
+                item.FamilyMemberName,
+                item.TaskListId.ToString(),
+                FormatDate(item.AssignedAt),
+                FormatNullableDate(item.CompletedAt),
+                status,
+                FormatNullableDateOnly(item.TaskDueDate)
+            };
+
+            builder.AppendLine(string.Join(";",
+                values.Select(EscapeCsvField)));
+        }
+
+        return builder.ToString();
+    }
+
+    private static string FormatNullableDateOnly(DateOnly? date)
+    {
+        return date.HasValue
+            ? date.Value.ToString("dd/MM/yyyy")
+            : string.Empty;
+    }
+
+    private static string FormatDate(DateTime date)
+    {
+        var brasiliaTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+            OperatingSystem.IsWindows()
+                ? "E. South America Standard Time"
+                : "America/Sao_Paulo");
+
+        var utcDate = DateTime.SpecifyKind(date, DateTimeKind.Utc);
+
+        var brasiliaDate = TimeZoneInfo.ConvertTimeFromUtc(
+            utcDate,
+            brasiliaTimeZone);
+
+        return brasiliaDate.ToString("dd/MM/yyyy HH:mm");
+    }
+
+    private static string FormatNullableDate(DateTime? date)
+    {
+        return date.HasValue
+            ? FormatDate(date.Value)
+            : string.Empty;
+    }
+
+    private static string EscapeCsvField(string? value)
+    {
+        value ??= string.Empty;
+
+        if (value.StartsWith('=') ||
+            value.StartsWith('+') ||
+            value.StartsWith('-') ||
+            value.StartsWith('@') ||
+            value.StartsWith('\t') ||
+            value.StartsWith('\r'))
+        {
+            value = "'" + value;
+        }
+
+        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
     [HttpGet]
     public async Task<IActionResult> Create()
     {
         await LoadSelectListsAsync();
-
         return View();
     }
 
@@ -107,8 +198,7 @@ public class TaskAssignmentsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadSelectListsAsync(
-                model.TaskListId,
-                model.FamilyMemberId);
+                model.TaskListId, model.FamilyMemberId);
 
             return View(model);
         }
@@ -126,9 +216,7 @@ public class TaskAssignmentsController : Controller
         var assignment = await _assignmentApiService.GetByIdAsync(id);
 
         if (assignment == null)
-        {
             return NotFound();
-        }
 
         var assignments = await AddNamesAsync([assignment]);
 
@@ -141,9 +229,7 @@ public class TaskAssignmentsController : Controller
         var assignment = await _assignmentApiService.GetByIdAsync(id);
 
         if (assignment == null)
-        {
             return NotFound();
-        }
 
         var model = new TaskAssignmentUpdateModel
         {
@@ -153,8 +239,7 @@ public class TaskAssignmentsController : Controller
         };
 
         await LoadSelectListsAsync(
-            model.TaskListId,
-            model.FamilyMemberId);
+            model.TaskListId, model.FamilyMemberId);
 
         return View(model);
     }
@@ -168,8 +253,7 @@ public class TaskAssignmentsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadSelectListsAsync(
-                model.TaskListId,
-                model.FamilyMemberId);
+                model.TaskListId, model.FamilyMemberId);
 
             return View(model);
         }
@@ -187,9 +271,7 @@ public class TaskAssignmentsController : Controller
         var assignment = await _assignmentApiService.GetByIdAsync(id);
 
         if (assignment == null)
-        {
             return NotFound();
-        }
 
         var assignments = await AddNamesAsync([assignment]);
 

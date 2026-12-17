@@ -13,5 +13,12 @@ namespace HomeTask.HomeTask.Core.Interfaces
         Task UpdateAsync(TaskList task);
 
         Task DeleteAsync(Guid id);
+
+        Task<(IEnumerable<TaskList> Data, int TotalRecords)> GetPagedAsync(
+            int page,
+            int pageSize,
+            string sortBy,
+            string sortDirection,
+            string? filter);
     }
 }

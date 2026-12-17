@@ -42,6 +42,24 @@ public class TaskAssignmentApiService
             ?? new PagedResponseModel<TaskAssignmentResponseModel>();
     }
 
+    public async Task<List<TaskAssignmentResponseModel>> GetAllForExportAsync(
+        string sortBy,
+        string sortDirection,
+        string? filter)
+    {
+        var url = $"api/TaskAssignment/export" +
+                  $"?sortBy={Uri.EscapeDataString(sortBy)}" +
+                  $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            url += $"&filter={Uri.EscapeDataString(filter)}";
+        }
+
+        return await _httpClient.GetFromJsonAsync<
+            List<TaskAssignmentResponseModel>>(url) ?? [];
+    }
+
     public async Task<TaskAssignmentResponseModel?> GetByIdAsync(Guid id)
     {
         return await _httpClient.GetFromJsonAsync<TaskAssignmentResponseModel>(

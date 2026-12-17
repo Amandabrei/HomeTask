@@ -147,7 +147,7 @@ public class FamilyMemberSqliteIntegrationTests
         var controller = CreateController(repository);
 
         var success = Assert.IsType<OkObjectResult>(await controller.GetPaged(1, 1, "Name", "asc", null));
-        var response = Assert.IsType<global::HomeTask.HomeTask.Core.DTOs.Responses.PagedResponse<global::HomeTask.HomeTask.Api.DTOs.Responses.FamilyMemberResponse>>(success.Value);
+        var response = Assert.IsType<global::HomeTask.Core.Models.Responses.PagedResponse<HomeTask.Api.DTOs.Responses.FamilyMemberResponse>>(success.Value);
         var invalid = Assert.IsType<BadRequestObjectResult>(await controller.GetPaged(0));
         var problem = Assert.IsType<ProblemDetails>(invalid.Value);
 

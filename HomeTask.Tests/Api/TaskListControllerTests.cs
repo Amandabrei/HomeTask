@@ -12,7 +12,9 @@ namespace HomeTask.Tests.Api;
 public class TaskListControllerTests
 {
     private readonly InMemoryTaskRepository _repository = new();
-    private TaskListController CreateController() => new(new TaskService(_repository, NullLogger<TaskService>.Instance));
+    private TaskListController CreateController() => new(
+        new TaskService(_repository, NullLogger<TaskService>.Instance),
+        NullLogger<TaskListController>.Instance);
 
     [Fact]
     public async Task Create_ValidRequest_ReturnsCreatedResponse()
@@ -21,12 +23,13 @@ public class TaskListControllerTests
         {
             NameTask = "Lavar louça",
             Description = "Após o jantar",
-            DueDate = DateTime.UtcNow.AddDays(1)
+            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
         });
 
         var created = Assert.IsType<CreatedAtActionResult>(result);
         var response = Assert.IsType<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskListResponse>(created.Value);
         Assert.Equal("Lavar louça", response.NameTask);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(1), response.DueDate);
         Assert.Equal(TaskState.Pending, response.Status);
         Assert.Single(_repository.Tasks);
     }

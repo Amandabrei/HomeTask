@@ -15,14 +15,47 @@ builder.Logging.AddSimpleConsole(options =>
     options.UseUtcTimestamp = false;
 });
 
-var databasePath = Path.Combine(
-    builder.Environment.ContentRootPath,
-    "..",
-    "HomeTask.db"
-);
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    var databasePath = Path.GetFullPath(
+        Path.Combine(
+            builder.Environment.ContentRootPath,
+            "..",
+            "HomeTask.db"
+        )
+    );
 
-builder.Services.AddDbContext<HomeTaskDbContext>(options =>
-    options.UseSqlite($"Data Source={databasePath}"));
+    builder.Services.AddDbContext<HomeTaskDbContext>(options =>
+        options.UseSqlite($"Data Source={databasePath}"));
+}
+else
+{
+    var connectionStringName = builder.Environment.IsDevelopment()
+        ? "PostgreSqlLocal"
+        : builder.Environment.IsProduction()
+            ? "PostgreSqlProduction"
+            : throw new InvalidOperationException(
+                $"O ambiente '{builder.Environment.EnvironmentName}' não possui um provedor de banco configurado."
+            );
+    var connectionString = builder.Configuration
+        .GetConnectionString(connectionStringName);
+
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            $"A connection string 'ConnectionStrings:{connectionStringName}' não foi configurada."
+        );
+    }
+
+    builder.Services.AddDbContext<HomeTaskDbContext>(options =>
+        options.UseNpgsql(
+            connectionString,
+            npgsqlOptions =>
+                npgsqlOptions.MigrationsAssembly(
+                    "HomeTask.PostgreSqlMigrations"
+                )
+        ));
+}
 
 builder.Services.AddControllers();
 
@@ -51,12 +84,6 @@ builder.Services.AddScoped<ITaskRepository, TaskRepository>();
 builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>();
 
 var app = builder.Build();
-
-using (var scope = app.Services.CreateScope())
-{
-    var dbContext = scope.ServiceProvider.GetRequiredService<HomeTaskDbContext>();
-    await dbContext.Database.MigrateAsync();
-}
 
 app.UseMiddleware<RequestLoggingMiddleware>();
 

@@ -5,10 +5,11 @@ using HomeTask.Api.Controllers;
 
 namespace HomeTask.Tests.Api;
 
+[Collection("API startup")]
 public class ApiStartupIntegrationTests
 {
     [Fact]
-    public async Task ApiStartsMigratesItsTemporarySqliteDatabaseAndServesRequests()
+    public async Task ApiStartsWithoutMigratingItsTemporarySqliteDatabaseAndServesSwagger()
     {
         var temporaryRoot = Path.Combine(
             Path.GetTempPath(),
@@ -53,7 +54,7 @@ public class ApiStartupIntegrationTests
             {
                 try
                 {
-                    response = await client.GetAsync(new Uri(baseAddress, "/api/FamilyMember"));
+                    response = await client.GetAsync(new Uri(baseAddress, "/swagger/v1/swagger.json"));
                     break;
                 }
                 catch (HttpRequestException)
@@ -82,13 +83,13 @@ public class ApiStartupIntegrationTests
             using (response)
             {
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                Assert.Equal("[]", await response.Content.ReadAsStringAsync());
+                Assert.Contains("HomeTask API", await response.Content.ReadAsStringAsync());
             }
 
             using var swaggerResponse = await client.GetAsync(new Uri(baseAddress, "/swagger/v1/swagger.json"));
             Assert.Equal(HttpStatusCode.OK, swaggerResponse.StatusCode);
-            Assert.True(File.Exists(databasePath));
-            Assert.True(new FileInfo(databasePath).Length > 0);
+            Assert.Contains("HomeTask API", await swaggerResponse.Content.ReadAsStringAsync());
+            Assert.False(File.Exists(databasePath));
         }
         finally
         {
@@ -98,9 +99,32 @@ public class ApiStartupIntegrationTests
                 await process.WaitForExitAsync();
             }
 
-            if (Directory.Exists(temporaryRoot))
+            await DeleteTemporaryRootAsync(temporaryRoot);
+        }
+    }
+
+    private static async Task DeleteTemporaryRootAsync(string path)
+    {
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            try
             {
-                Directory.Delete(temporaryRoot, recursive: true);
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (IOException)
+            {
+                if (!Directory.Exists(path))
+                {
+                    return;
+                }
+
+                if (attempt == 19)
+                {
+                    throw;
+                }
+
+                await Task.Delay(100);
             }
         }
     }

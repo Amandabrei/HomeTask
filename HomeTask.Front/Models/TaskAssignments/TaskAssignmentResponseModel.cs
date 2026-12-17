@@ -1,5 +1,4 @@
-﻿
-namespace HomeTask.Front.Models.TaskAssignments
+﻿namespace HomeTask.Front.Models.TaskAssignments
 {
     public class TaskAssignmentResponseModel
     {
@@ -11,7 +10,7 @@ namespace HomeTask.Front.Models.TaskAssignments
 
         public string? TaskName { get; set; }
         public string? TaskDescription { get; set; }
-        public DateTime? TaskDueDate { get; set; }
+        public DateOnly? TaskDueDate { get; set; }
 
         public string? FamilyMemberName { get; set; }
         public string FamilyMemberWhatsapp { get; set; } = string.Empty;

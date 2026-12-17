@@ -13,9 +13,24 @@ public class TaskListController : Controller
         _taskListApiService = taskListApiService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+    int page = 1,
+    int pageSize = 10,
+    string sortBy = "NameTask",
+    string sortDirection = "asc",
+    string? filter = null)
     {
-        var tasks = await _taskListApiService.GetAllAsync();
+        var tasks = await _taskListApiService.GetPagedAsync(
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            filter);
+
+        ViewData["Filter"] = filter ?? string.Empty;
+        ViewData["SortBy"] = sortBy;
+        ViewData["SortDirection"] = sortDirection;
+        ViewData["PageSize"] = pageSize;
 
         return View(tasks);
     }
