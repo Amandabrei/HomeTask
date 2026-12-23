@@ -1,5 +1,6 @@
 ﻿using HomeTask.Core.Domain.Entities;
 using HomeTask.Core.Models.Responses;
+using HomeTask.Core.Services;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
 using HomeTask.HomeTask.Core.Services;
@@ -7,6 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HomeTask.Api.Controllers
 {
+    /// <summary>
+    /// Gerencia as atribuições de atividades aos integrantes da família.
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     public class TaskAssignmentController : ControllerBase
@@ -14,6 +18,9 @@ namespace HomeTask.Api.Controllers
         private readonly TaskAssignmentService _assignmentService;
         private readonly ILogger<TaskAssignmentController> _logger;
 
+        /// <summary>
+        /// Inicializa o controller de atribuições.
+        /// </summary>
         public TaskAssignmentController(
             TaskAssignmentService assignmentService,
             ILogger<TaskAssignmentController> logger)
@@ -22,6 +29,9 @@ namespace HomeTask.Api.Controllers
             _logger = logger;
         }
 
+        /// <summary>
+        /// Retorna todas as atribuições cadastradas.
+        /// </summary>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<TaskAssignmentResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
@@ -31,9 +41,12 @@ namespace HomeTask.Api.Controllers
             return Ok(assignments.Select(MapToResponse));
         }
 
+        /// <summary>
+        /// Retorna as atribuições de forma paginada, permitindo filtros e ordenação.
+        /// </summary>
         [HttpGet("paged")]
         [ProducesResponseType(typeof(PagedResponse<TaskAssignmentPagedItem>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetPaged(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -54,9 +67,9 @@ namespace HomeTask.Api.Controllers
                 var result = await _assignmentService.GetPagedAsync(
                     page,
                     pageSize,
+                    filter,
                     sortBy,
-                    sortDirection,
-                    filter);
+                    sortDirection);
 
                 var response = new PagedResponse<TaskAssignmentPagedItem>
                 {
@@ -96,29 +109,34 @@ namespace HomeTask.Api.Controllers
             }
         }
 
+        /// <summary>
+        /// Retorna todas as atribuições para exportação, respeitando filtros e ordenação.
+        /// </summary>
         [HttpGet("export")]
         [ProducesResponseType(typeof(IEnumerable<TaskAssignmentPagedItem>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAllForExport(
-    [FromQuery] string sortBy = "TaskName",
-    [FromQuery] string sortDirection = "asc",
-    [FromQuery] string? filter = null)
+            [FromQuery] string sortBy = "TaskName",
+            [FromQuery] string sortDirection = "asc",
+            [FromQuery] string? filter = null)
         {
             _logger.LogInformation(
-                "Requisição recebida para exportação de atribuições. Ordenação: {SortBy}, Direção: {SortDirection}",
+                "Requisição recebida para exportação de atribuições. Ordenação: {SortBy}, Direção: {SortDirection}, Filtro: {Filter}",
                 sortBy,
-                sortDirection);
+                sortDirection,
+                filter);
 
             try
             {
-                var assignments = await _assignmentService.GetAllForExportAsync(
-                    sortBy,
-                    sortDirection,
-                    filter);
+                var assignments = (
+                    await _assignmentService.GetAllForExportAsync(
+                        filter,
+                        sortBy,
+                        sortDirection)).ToList();
 
                 _logger.LogInformation(
                     "Exportação de atribuições consultada com sucesso. Total de registros: {Total}",
-                    assignments.Count());
+                    assignments.Count);
 
                 return Ok(assignments);
             }
@@ -143,6 +161,9 @@ namespace HomeTask.Api.Controllers
             }
         }
 
+        /// <summary>
+        /// Retorna uma atribuição pelo seu identificador.
+        /// </summary>
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(TaskAssignmentResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -161,9 +182,13 @@ namespace HomeTask.Api.Controllers
             return Ok(MapToResponse(assignment));
         }
 
+        /// <summary>
+        /// Retorna todas as atribuições vinculadas a uma atividade.
+        /// </summary>
         [HttpGet("task/{taskId:guid}")]
         [ProducesResponseType(typeof(IEnumerable<TaskAssignmentResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetByTaskId(Guid taskId)
         {
             try
@@ -173,18 +198,29 @@ namespace HomeTask.Api.Controllers
 
                 return Ok(assignments.Select(MapToResponse));
             }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Identificador inválido",
+                    exception.Message));
+            }
             catch (KeyNotFoundException exception)
             {
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
-                    "Tarefa não encontrada",
+                    "Atividade não encontrada",
                     exception.Message));
             }
         }
 
+        /// <summary>
+        /// Retorna todas as atribuições vinculadas a um integrante.
+        /// </summary>
         [HttpGet("member/{familyMemberId:guid}")]
         [ProducesResponseType(typeof(IEnumerable<TaskAssignmentResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetByFamilyMemberId(Guid familyMemberId)
         {
             try
@@ -193,6 +229,13 @@ namespace HomeTask.Api.Controllers
                     await _assignmentService.GetByFamilyMemberIdAsync(familyMemberId);
 
                 return Ok(assignments.Select(MapToResponse));
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(CreateProblemDetails(
+                    StatusCodes.Status400BadRequest,
+                    "Identificador inválido",
+                    exception.Message));
             }
             catch (KeyNotFoundException exception)
             {
@@ -203,21 +246,36 @@ namespace HomeTask.Api.Controllers
             }
         }
 
+        /// <summary>
+        /// Cria uma nova atribuição de atividade a um integrante.
+        /// </summary>
         [HttpPost]
         [ProducesResponseType(typeof(TaskAssignmentResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Create(TaskAssignmentCreateRequest request)
         {
+            _logger.LogInformation(
+                "Recebida solicitação para criar atribuição. TaskListId: {TaskListId}, FamilyMemberId: {FamilyMemberId}, DueDate: {DueDate}",
+                request.TaskListId,
+                request.FamilyMemberId,
+                request.DueDate);
+
             try
             {
                 var newAssignment = new TaskAssignment(
                     request.TaskListId,
-                    request.FamilyMemberId);
+                    request.FamilyMemberId,
+                    request.DueDate);
 
                 await _assignmentService.AddAsync(newAssignment);
 
                 var response = MapToResponse(newAssignment);
+
+                _logger.LogInformation(
+                    "Atribuição criada com sucesso. AssignmentId: {AssignmentId}",
+                    newAssignment.Id);
 
                 return CreatedAtAction(
                     nameof(GetById),
@@ -226,6 +284,10 @@ namespace HomeTask.Api.Controllers
             }
             catch (ArgumentException exception)
             {
+                _logger.LogWarning(
+                    exception,
+                    "Dados inválidos ao criar atribuição.");
+
                 return BadRequest(CreateProblemDetails(
                     StatusCodes.Status400BadRequest,
                     "Dados inválidos",
@@ -233,44 +295,77 @@ namespace HomeTask.Api.Controllers
             }
             catch (KeyNotFoundException exception)
             {
+                _logger.LogWarning(
+                    exception,
+                    "Referência não encontrada ao criar atribuição.");
+
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
                     "Referência não encontrada",
                     exception.Message));
             }
+            catch (InvalidOperationException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Não foi possível criar a atribuição devido ao estado da atividade.");
+
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "Não foi possível criar a atribuição",
+                    exception.Message));
+            }
         }
 
+        /// <summary>
+        /// Atualiza os dados e o status de uma atribuição existente.
+        /// </summary>
         [HttpPut("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Update(
             Guid id,
             TaskAssignmentUpdateRequest request)
         {
-            var existingAssignment =
-                await _assignmentService.GetByIdAsync(id);
-
-            if (existingAssignment == null)
-            {
-                return NotFound(CreateProblemDetails(
-                    StatusCodes.Status404NotFound,
-                    "Atribuição não encontrada",
-                    "Não foi encontrada uma atribuição com o identificador informado."));
-            }
+            _logger.LogInformation(
+                "Recebida solicitação para atualizar atribuição. AssignmentId: {AssignmentId}",
+                id);
 
             try
             {
+                var existingAssignment =
+                    await _assignmentService.GetByIdAsync(id);
+
+                if (existingAssignment == null)
+                {
+                    return NotFound(CreateProblemDetails(
+                        StatusCodes.Status404NotFound,
+                        "Atribuição não encontrada",
+                        "Não foi encontrada uma atribuição com o identificador informado."));
+                }
+
                 existingAssignment.TaskListId = request.TaskListId;
                 existingAssignment.FamilyMemberId = request.FamilyMemberId;
-                existingAssignment.CompletedAt = request.CompletedAt;
+                existingAssignment.DueDate = request.DueDate;
+                existingAssignment.Status = request.Status;
 
                 await _assignmentService.UpdateAsync(existingAssignment);
+
+                _logger.LogInformation(
+                    "Atribuição atualizada com sucesso. AssignmentId: {AssignmentId}",
+                    id);
 
                 return NoContent();
             }
             catch (ArgumentException exception)
             {
+                _logger.LogWarning(
+                    exception,
+                    "Dados inválidos ao atualizar atribuição. AssignmentId: {AssignmentId}",
+                    id);
+
                 return BadRequest(CreateProblemDetails(
                     StatusCodes.Status400BadRequest,
                     "Dados inválidos",
@@ -278,13 +373,33 @@ namespace HomeTask.Api.Controllers
             }
             catch (KeyNotFoundException exception)
             {
+                _logger.LogWarning(
+                    exception,
+                    "Referência não encontrada ao atualizar atribuição. AssignmentId: {AssignmentId}",
+                    id);
+
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
                     "Referência não encontrada",
                     exception.Message));
             }
+            catch (InvalidOperationException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Não foi possível atualizar a atribuição. AssignmentId: {AssignmentId}",
+                    id);
+
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "Não foi possível atualizar a atribuição",
+                    exception.Message));
+            }
         }
 
+        /// <summary>
+        /// Exclui uma atribuição pelo seu identificador.
+        /// </summary>
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -303,9 +418,16 @@ namespace HomeTask.Api.Controllers
 
             await _assignmentService.DeleteAsync(id);
 
+            _logger.LogInformation(
+                "Atribuição excluída com sucesso. AssignmentId: {AssignmentId}",
+                id);
+
             return NoContent();
         }
 
+        /// <summary>
+        /// Converte uma entidade de atribuição para o modelo de resposta da API.
+        /// </summary>
         private static TaskAssignmentResponse MapToResponse(
             TaskAssignment assignment)
         {
@@ -315,10 +437,15 @@ namespace HomeTask.Api.Controllers
                 TaskListId = assignment.TaskListId,
                 FamilyMemberId = assignment.FamilyMemberId,
                 AssignedAt = assignment.AssignedAt,
+                DueDate = assignment.DueDate,
+                Status = assignment.Status,
                 CompletedAt = assignment.CompletedAt
             };
         }
 
+        /// <summary>
+        /// Cria uma resposta padronizada para erros da API.
+        /// </summary>
         private static ProblemDetails CreateProblemDetails(
             int status,
             string title,

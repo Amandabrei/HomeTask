@@ -8,6 +8,8 @@ namespace HomeTask.HomeTask.Core.Interfaces
 
         Task<FamilyMember?> GetByIdAsync(Guid id);
 
+        Task<FamilyMember?> GetByNameAsync(string name);
+
         Task<FamilyMember?> GetByEmailAsync(string email);
 
         Task<FamilyMember?> GetByWhatsappAsync(string whatsapp);

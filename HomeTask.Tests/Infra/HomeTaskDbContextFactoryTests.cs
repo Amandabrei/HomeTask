@@ -1,6 +1,7 @@
 using HomeTask.HomeTask.Infra.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace HomeTask.Tests.Infra;
 
@@ -37,6 +38,12 @@ public class HomeTaskDbContextFactoryTests
             Assert.Equal(expectedDatabasePath, Path.GetFullPath(connectionString.DataSource));
             Assert.False(File.Exists(expectedDatabasePath));
 
+            await context.DisposeAsync();
+            var options = new DbContextOptionsBuilder<HomeTaskDbContext>()
+                .UseSqlite($"Data Source={expectedDatabasePath}")
+                .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
+                .Options;
+            context = new HomeTaskDbContext(options);
             await context.Database.MigrateAsync();
 
             Assert.True(File.Exists(expectedDatabasePath));

@@ -2,6 +2,7 @@
 using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
+using System.Data;
 using System.Text.RegularExpressions;
 
 namespace HomeTask.HomeTask.Core.Services
@@ -122,7 +123,7 @@ namespace HomeTask.HomeTask.Core.Services
                 _logger.LogInformation(
                     "Iniciando cadastro de membro da família.");
 
-                ValidateName(familyMember.Name);
+                await ValidateNameAsync(familyMember.Name);
 
                 familyMember.Email = await ValidateEmailAsync(
                     familyMember.Email);
@@ -135,6 +136,14 @@ namespace HomeTask.HomeTask.Core.Services
                 _logger.LogInformation(
                     "Membro da família cadastrado com sucesso. ID: {FamilyMemberId}",
                     familyMember.Id);
+            }
+            catch (DuplicateNameException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Cadastro não realizado: nome duplicado.");
+
+                throw;
             }
             catch (DuplicateEmailException exception)
             {
@@ -178,7 +187,7 @@ namespace HomeTask.HomeTask.Core.Services
                     "Iniciando atualização de membro da família. ID: {FamilyMemberId}",
                     familyMember.Id);
 
-                ValidateName(familyMember.Name);
+                await ValidateNameAsync(familyMember.Name, familyMember.Id);
 
                 familyMember.Whatsapp = await ValidateWhatsappAsync(
                     familyMember.Whatsapp,
@@ -193,6 +202,15 @@ namespace HomeTask.HomeTask.Core.Services
                 _logger.LogInformation(
                     "Membro da família atualizado com sucesso. ID: {FamilyMemberId}",
                     familyMember.Id);
+            }
+            catch (DuplicateNameException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Atualização não realizada: nome duplicado. ID: {FamilyMemberId}",
+                    familyMember.Id);
+
+                throw;
             }
             catch (DuplicateEmailException exception)
             {
@@ -245,19 +263,22 @@ namespace HomeTask.HomeTask.Core.Services
                 id);
         }
 
-        private static void ValidateName(string? name)
+        private async Task ValidateNameAsync(string? name, Guid? currentMemberId = null)
         {
             if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException(
-                    "O nome é obrigatório.");
-            }
+                throw new ArgumentException("O nome é obrigatório.");
 
-            if (name.Trim().Length < 2)
-            {
-                throw new ArgumentException(
-                    "O nome deve possuir pelo menos 2 caracteres.");
-            }
+            var normalizedName = name.Trim();
+
+            if (normalizedName.Length < 2)
+                throw new ArgumentException("O nome deve ter pelo menos 2 caracteres.");
+
+            var existingMember = await _familyMemberRepository
+                .GetByNameAsync(normalizedName);
+
+            if (existingMember != null && existingMember.Id != currentMemberId)
+                throw new DuplicateNameException(
+                    "Este nome já está cadastrado para outro integrante.");
         }
 
         private async Task<string?> ValidateEmailAsync(
@@ -352,6 +373,13 @@ namespace HomeTask.HomeTask.Core.Services
                     "Erro ao consultar WhatsApp no repositório durante a validação.");
 
                 throw;
+            }
+        }
+
+        public class DuplicateNameException : Exception
+        {
+            public DuplicateNameException(string message) : base(message)
+            {
             }
         }
 

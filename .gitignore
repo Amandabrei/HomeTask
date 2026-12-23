@@ -33,3 +33,17 @@ secrets/
 
 # Arquivos de publicação locais
 *.publishsettings
+# Arquivos de publicação
+publish-api/
+**/PublishProfiles/*.pubxml
+**/PublishProfiles/*.pubxml.user
+
+# Backups locais
+HomeTask.Api/Program.cs.backup
+
+# Artefatos locais de publicação
+*.zip
+publish-front/
+
+# Backup local do Front
+HomeTask.Front/Program.cs.backup

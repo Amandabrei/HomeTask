@@ -95,6 +95,25 @@ public class FamilyMemberControllerTests
     }
 
     [Fact]
+    public async Task Create_DuplicateName_ReturnsConflict()
+    {
+        _repository.Members.Add(new FamilyMember("Ana", "ana@example.com", "5511999990001"));
+
+        var result = await CreateController().Create(new FamilyMemberCreateRequest
+        {
+            Name = "  aNA  ",
+            Email = "bia@example.com",
+            Whatsapp = "5511999990002"
+        });
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        var problem = Assert.IsType<ProblemDetails>(conflict.Value);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Nome já cadastrado", problem.Title);
+        Assert.Single(_repository.Members);
+    }
+
+    [Fact]
     public async Task Update_DuplicateWhatsapp_ReturnsConflict()
     {
         var first = new FamilyMember("Ana", "ana@example.com", "5511999990001");
@@ -112,6 +131,27 @@ public class FamilyMemberControllerTests
         var problem = Assert.IsType<ProblemDetails>(conflict.Value);
         Assert.Equal(409, problem.Status);
         Assert.Equal("WhatsApp já cadastrado", problem.Title);
+        Assert.Equal(2, _repository.Members.Count);
+    }
+
+    [Fact]
+    public async Task Update_DuplicateName_ReturnsConflict()
+    {
+        var first = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        var second = new FamilyMember("Bia", "bia@example.com", "5511999990002");
+        _repository.Members.AddRange([first, second]);
+
+        var result = await CreateController().Update(second.Id, new FamilyMemberUpdateRequest
+        {
+            Name = " aNA ",
+            Email = "bia@example.com",
+            Whatsapp = "5511999990002"
+        });
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        var problem = Assert.IsType<ProblemDetails>(conflict.Value);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Nome já cadastrado", problem.Title);
         Assert.Equal(2, _repository.Members.Count);
     }
 

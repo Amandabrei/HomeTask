@@ -2,65 +2,116 @@
 
 @{
     ViewData["Title"] = "Dashboard";
+
+    var completedPercentage = Model.TotalTasks > 0
+        ? Model.CompletedTasks * 100.0 / Model.TotalTasks
+        : 0;
+
+    var pendingPercentage = Model.TotalTasks > 0
+        ? Model.PendingTasks * 100.0 / Model.TotalTasks
+        : 0;
+
+    var inProgressPercentage = Model.TotalTasks > 0
+        ? Model.InProgressTasks * 100.0 / Model.TotalTasks
+        : 0;
+
+    var canceledPercentage = Model.TotalTasks > 0
+        ? Model.CanceledTasks * 100.0 / Model.TotalTasks
+        : 0;
+
+    var totalPercentage = Model.TotalTasks > 0 ? 100 : 0;
 }
 
 <div class="container mt-4">
 
-     <div class="mb-4">
+    <div class="mb-4">
         <h1 class="ht-title">Dashboard</h1>
         <p class="text-muted">
             Visão geral das tarefas e atividades da família.
         </p>
     </div>
 
-    <div class="row g-4 mb-4">
+    <!-- Cards de resumo -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-5 g-3 mb-4 align-items-stretch">
 
-        <div class="col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
+        <!-- Total de tarefas -->
+        <div class="col d-flex">
+            <div class="card shadow-sm border-0 w-100 h-100">
+                <div class="card-body d-flex flex-column justify-content-center">
                     <h6 class="text-muted">Total de tarefas</h6>
-                    <h2 class="fw-bold text-success">
+                    <h2 class="fw-bold" style="color: #4F9D69;">
                         @Model.TotalTasks
                     </h2>
+                    <span class="text-muted">
+                        @totalPercentage%
+                    </span>
                 </div>
             </div>
         </div>
 
-        <div class="col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
+        <!-- Concluídas -->
+        <div class="col d-flex">
+            <div class="card shadow-sm border-0 w-100 h-100">
+                <div class="card-body d-flex flex-column justify-content-center">
                     <h6 class="text-muted">Concluídas</h6>
-                    <h2 class="fw-bold text-success">
+                    <h2 class="fw-bold" style="color: #1F6B45;">
                         @Model.CompletedTasks
                     </h2>
+                    <span class="text-muted">
+                        @completedPercentage.ToString("0.##")%
+                    </span>
                 </div>
             </div>
         </div>
 
-        <div class="col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
+        <!-- Pendentes -->
+        <div class="col d-flex">
+            <div class="card shadow-sm border-0 w-100 h-100">
+                <div class="card-body d-flex flex-column justify-content-center">
                     <h6 class="text-muted">Pendentes</h6>
-                    <h2 class="fw-bold text-warning">
+                    <h2 class="fw-bold" style="color: #A8D5BA;">
                         @Model.PendingTasks
                     </h2>
+                    <span class="text-muted">
+                        @pendingPercentage.ToString("0.##")%
+                    </span>
                 </div>
             </div>
         </div>
 
-        <div class="col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <h6 class="text-muted">Integrantes</h6>
-                    <h2 class="fw-bold text-primary">
-                        @Model.TotalFamilyMembers
+        <!-- Em andamento -->
+        <div class="col d-flex">
+            <div class="card shadow-sm border-0 w-100 h-100">
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <h6 class="text-muted">Em andamento</h6>
+                    <h2 class="fw-bold" style="color: #347D57;">
+                        @Model.InProgressTasks
                     </h2>
+                    <span class="text-muted">
+                        @inProgressPercentage.ToString("0.##")%
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canceladas -->
+        <div class="col d-flex">
+            <div class="card shadow-sm border-0 w-100 h-100">
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <h6 class="text-muted">Canceladas</h6>
+                    <h2 class="fw-bold" style="color: #DC3545;">
+                        @Model.CanceledTasks
+                    </h2>
+                    <span class="text-muted">
+                        @canceledPercentage.ToString("0.##")%
+                    </span>
                 </div>
             </div>
         </div>
 
     </div>
 
+    <!-- Gráficos -->
     <div class="row g-4">
 
         <div class="col-lg-5">
@@ -83,7 +134,8 @@
                 <div class="card-body">
                     <h5 class="card-title">Tarefas por integrante</h5>
                     <p class="text-muted">
-                        Distribuição das atribuições entre os integrantes.
+                        Distribuição das atribuições entre os
+                        @Model.TotalFamilyMembers integrantes cadastrados.
                     </p>
 
                     <div style="position: relative; height: 400px;">
@@ -114,6 +166,13 @@
         Canceled: 'Cancelada'
     };
 
+    const statusColors = {
+        Pending: '#A8D5BA',
+        InProgress: '#4F9D69',
+        Completed: '#1F6B45',
+        Canceled: '#DC3545'
+    };
+
     const statusCtx = document.getElementById('tasksByStatusChart');
 
     new Chart(statusCtx, {
@@ -125,14 +184,13 @@
             ),
 
             datasets: [{
-                data: Object.values(statusData),
+                data: Object.keys(statusData).map(
+                    status => statusData[status]
+                ),
 
-                backgroundColor: [
-                    '#ffc107',
-                    '#0dcaf0',
-                    '#198754',
-                    '#dc3545'
-                ],
+                backgroundColor: Object.keys(statusData).map(
+                    status => statusColors[status] ?? '#4F9D69'
+                ),
 
                 borderWidth: 2
             }]
@@ -167,7 +225,7 @@
             datasets: [{
                 label: 'Atribuições',
                 data: memberValues,
-                backgroundColor: '#198754',
+                backgroundColor: '#4F9D69',
                 borderRadius: 5
             }]
         },

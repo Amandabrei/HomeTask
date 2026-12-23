@@ -22,37 +22,37 @@ public class EntityTests
     }
 
     [Fact]
-    public void TaskListConstructor_InitializesPendingActiveTask()
+    public void TaskListConstructor_InitializesReusableActivity()
     {
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
         var before = DateTime.UtcNow;
 
-        var task = new TaskList("Lavar louça", "Após o jantar", dueDate);
+        var task = new TaskList("Lavar louça", "Após o jantar");
 
         var after = DateTime.UtcNow;
         Assert.NotEqual(Guid.Empty, task.Id);
         Assert.Equal("Lavar louça", task.NameTask);
         Assert.Equal("Após o jantar", task.Description);
-        Assert.Equal(dueDate, task.DueDate);
         Assert.InRange(task.CreatedAt, before, after);
-        Assert.Equal(TaskState.Pending, task.Status);
         Assert.True(task.IsActive);
     }
 
     [Fact]
-    public void TaskAssignmentConstructor_InitializesPendingCompletionTimestamp()
+    public void TaskAssignmentConstructor_InitializesPendingAssignmentWithDueDate()
     {
         var taskId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
+        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
         var before = DateTime.UtcNow;
 
-        var assignment = new TaskAssignment(taskId, memberId);
+        var assignment = new TaskAssignment(taskId, memberId, dueDate);
 
         var after = DateTime.UtcNow;
         Assert.NotEqual(Guid.Empty, assignment.Id);
         Assert.Equal(taskId, assignment.TaskListId);
         Assert.Equal(memberId, assignment.FamilyMemberId);
         Assert.InRange(assignment.AssignedAt, before, after);
+        Assert.Equal(dueDate, assignment.DueDate);
+        Assert.Equal(TaskState.Pending, assignment.Status);
         Assert.Null(assignment.CompletedAt);
     }
 }

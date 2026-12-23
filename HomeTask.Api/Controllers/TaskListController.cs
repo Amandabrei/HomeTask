@@ -1,21 +1,25 @@
 ﻿using HomeTask.Core.Domain.Entities;
-using Microsoft.Extensions.Logging;
+using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Api.DTOs.Responses;
 using HomeTask.HomeTask.Core.Services;
 using Microsoft.AspNetCore.Mvc;
-using HomeTask.Core.Models.Responses;
 
 namespace HomeTask.Api.Controllers
 {
+    /// <summary>
+    /// Gerencia os cadastros de atividades disponíveis para atribuição.
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     public class TaskListController : ControllerBase
     {
         private readonly TaskService _taskService;
-
         private readonly ILogger<TaskListController> _logger;
 
+        /// <summary>
+        /// Inicializa o controller de atividades.
+        /// </summary>
         public TaskListController(
             TaskService taskService,
             ILogger<TaskListController> logger)
@@ -24,6 +28,9 @@ namespace HomeTask.Api.Controllers
             _logger = logger;
         }
 
+        /// <summary>
+        /// Retorna todas as atividades cadastradas.
+        /// </summary>
         [HttpGet]
         [ProducesResponseType(typeof(IEnumerable<TaskListResponse>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
@@ -35,10 +42,12 @@ namespace HomeTask.Api.Controllers
             return Ok(response);
         }
 
-
+        /// <summary>
+        /// Retorna as atividades de forma paginada, permitindo filtros e ordenação.
+        /// </summary>
         [HttpGet("paged")]
         [ProducesResponseType(typeof(PagedResponse<TaskListResponse>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetPaged(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -47,7 +56,7 @@ namespace HomeTask.Api.Controllers
             [FromQuery] string? filter = null)
         {
             _logger.LogInformation(
-                "Recebida solicitação de consulta paginada de tarefas. Page: {Page}, PageSize: {PageSize}, SortBy: {SortBy}, SortDirection: {SortDirection}, Filter: {Filter}",
+                "Recebida solicitação de consulta paginada de atividades. Page: {Page}, PageSize: {PageSize}, SortBy: {SortBy}, SortDirection: {SortDirection}, Filter: {Filter}",
                 page,
                 pageSize,
                 sortBy,
@@ -73,7 +82,7 @@ namespace HomeTask.Api.Controllers
                 };
 
                 _logger.LogInformation(
-                    "Consulta paginada de tarefas concluída. Page: {Page}, TotalRecords: {TotalRecords}, TotalPages: {TotalPages}",
+                    "Consulta paginada de atividades concluída. Page: {Page}, TotalRecords: {TotalRecords}, TotalPages: {TotalPages}",
                     response.Page,
                     response.TotalRecords,
                     response.TotalPages);
@@ -84,7 +93,7 @@ namespace HomeTask.Api.Controllers
             {
                 _logger.LogWarning(
                     exception,
-                    "Parâmetros inválidos na consulta paginada de tarefas.");
+                    "Parâmetros inválidos na consulta paginada de atividades.");
 
                 return BadRequest(CreateProblemDetails(
                     StatusCodes.Status400BadRequest,
@@ -95,12 +104,15 @@ namespace HomeTask.Api.Controllers
             {
                 _logger.LogError(
                     exception,
-                    "Erro inesperado ao consultar tarefas com paginação.");
+                    "Erro inesperado ao consultar atividades com paginação.");
 
                 throw;
             }
         }
 
+        /// <summary>
+        /// Retorna uma atividade pelo seu identificador.
+        /// </summary>
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -112,13 +124,16 @@ namespace HomeTask.Api.Controllers
             {
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
-                    "Tarefa não encontrada",
-                    "Não foi encontrada uma tarefa com o identificador informado."));
+                    "Atividade não encontrada",
+                    "Não foi encontrada uma atividade com o identificador informado."));
             }
 
             return Ok(MapToResponse(task));
         }
 
+        /// <summary>
+        /// Cadastra uma nova atividade.
+        /// </summary>
         [HttpPost]
         [ProducesResponseType(typeof(TaskListResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -128,9 +143,7 @@ namespace HomeTask.Api.Controllers
             {
                 var newTask = new TaskList(
                     request.NameTask,
-                    request.Description,
-                    request.DueDate
-                );
+                    request.Description);
 
                 await _taskService.AddAsync(newTask);
 
@@ -139,8 +152,7 @@ namespace HomeTask.Api.Controllers
                 return CreatedAtAction(
                     nameof(GetById),
                     new { id = newTask.Id },
-                    response
-                );
+                    response);
             }
             catch (ArgumentException exception)
             {
@@ -151,6 +163,9 @@ namespace HomeTask.Api.Controllers
             }
         }
 
+        /// <summary>
+        /// Atualiza os dados cadastrais de uma atividade.
+        /// </summary>
         [HttpPut("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -165,15 +180,14 @@ namespace HomeTask.Api.Controllers
             {
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
-                    "Tarefa não encontrada",
-                    "Não foi encontrada uma tarefa com o identificador informado."));
+                    "Atividade não encontrada",
+                    "Não foi encontrada uma atividade com o identificador informado."));
             }
 
             try
             {
                 existingTask.NameTask = request.NameTask;
                 existingTask.Description = request.Description;
-                existingTask.DueDate = request.DueDate;
 
                 await _taskService.UpdateAsync(existingTask);
 
@@ -188,43 +202,13 @@ namespace HomeTask.Api.Controllers
             }
         }
 
-        [HttpPatch("{id:guid}/status")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> UpdateStatus(
-            Guid id,
-            UpdateTaskStatusRequest request)
-        {
-            try
-            {
-                var updated = await _taskService.UpdateStatusAsync(
-                    id,
-                    request.Status
-                );
-
-                if (!updated)
-                {
-                    return NotFound(CreateProblemDetails(
-                        StatusCodes.Status404NotFound,
-                        "Tarefa não encontrada",
-                        "Não foi encontrada uma tarefa com o identificador informado."));
-                }
-
-                return NoContent();
-            }
-            catch (ArgumentException exception)
-            {
-                return BadRequest(CreateProblemDetails(
-                    StatusCodes.Status400BadRequest,
-                    "Dados inválidos",
-                    exception.Message));
-            }
-        }
-
+        /// <summary>
+        /// Exclui uma atividade que não possua atribuições vinculadas.
+        /// </summary>
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Delete(Guid id)
         {
             var existingTask = await _taskService.GetByIdAsync(id);
@@ -233,15 +217,26 @@ namespace HomeTask.Api.Controllers
             {
                 return NotFound(CreateProblemDetails(
                     StatusCodes.Status404NotFound,
-                    "Tarefa não encontrada",
-                    "Não foi encontrada uma tarefa com o identificador informado."));
+                    "Atividade não encontrada",
+                    "Não foi encontrada uma atividade com o identificador informado."));
             }
 
-            await _taskService.DeleteAsync(id);
+            var deleted = await _taskService.DeleteAsync(id);
+
+            if (!deleted)
+            {
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "Não foi possível excluir a atividade",
+                    "Existem atribuições vinculadas a esta atividade. Não é possível excluí-la."));
+            }
 
             return NoContent();
         }
 
+        /// <summary>
+        /// Converte uma entidade de atividade para o modelo de resposta da API.
+        /// </summary>
         private static TaskListResponse MapToResponse(TaskList task)
         {
             return new TaskListResponse
@@ -250,12 +245,13 @@ namespace HomeTask.Api.Controllers
                 NameTask = task.NameTask,
                 Description = task.Description,
                 CreatedAt = task.CreatedAt,
-                DueDate = task.DueDate,
-                Status = task.Status,
                 IsActive = task.IsActive
             };
         }
 
+        /// <summary>
+        /// Cria uma resposta padronizada para erros da API.
+        /// </summary>
         private static ProblemDetails CreateProblemDetails(
             int status,
             string title,

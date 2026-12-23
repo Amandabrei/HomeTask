@@ -100,6 +100,10 @@ h1, h2, h3, h4, h5, h6 {
    TABELAS
 ======================================== */
 
+/* ========================================
+   TABELAS
+======================================== */
+
 .table {
     background-color: var(--ht-surface);
     vertical-align: middle;
@@ -107,8 +111,21 @@ h1, h2, h3, h4, h5, h6 {
 
 .ht-table {
     width: 100%;
-    table-layout: fixed;
 }
+
+    .ht-table th,
+    .ht-table td {
+        overflow-wrap: anywhere;
+        vertical-align: middle;
+    }
+
+    .ht-table th {
+        white-space: nowrap;
+    }
+
+    .ht-table td:last-child {
+        white-space: nowrap;
+    }
 
 .table-success {
     --bs-table-bg: var(--ht-primary-light);

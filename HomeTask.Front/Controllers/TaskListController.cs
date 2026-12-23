@@ -14,11 +14,11 @@ public class TaskListController : Controller
     }
 
     public async Task<IActionResult> Index(
-    int page = 1,
-    int pageSize = 10,
-    string sortBy = "NameTask",
-    string sortDirection = "asc",
-    string? filter = null)
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "NameTask",
+        string sortDirection = "asc",
+        string? filter = null)
     {
         var tasks = await _taskListApiService.GetPagedAsync(
             page,
@@ -41,7 +41,7 @@ public class TaskListController : Controller
         return View();
     }
 
-    [HttpPost]
+    [HttpPost("/TaskList/Create", Name = "TaskListMvcCreate")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TaskListCreateModel model)
     {
@@ -83,8 +83,7 @@ public class TaskListController : Controller
         var model = new TaskListUpdateModel
         {
             NameTask = task.NameTask,
-            Description = task.Description,
-            DueDate = task.DueDate
+            Description = task.Description
         };
 
         return View(model);
@@ -108,19 +107,36 @@ public class TaskListController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateStatus(Guid id, UpdateTaskStatusModel model)
+    public async Task<IActionResult> SetActive(
+    Guid id,
+    bool isActive,
+    int page = 1,
+    int pageSize = 10,
+    string sortBy = "NameTask",
+    string sortDirection = "asc",
+    string? filter = null)
     {
-        if (!ModelState.IsValid)
+        var updated = await _taskListApiService.SetActiveAsync(id, isActive);
+
+        if (!updated)
         {
-            TempData["Error"] = "Não foi possível atualizar o status da tarefa.";
-            return RedirectToAction(nameof(Index));
+            TempData["Error"] = "Tarefa não encontrada.";
+        }
+        else
+        {
+            TempData["Success"] = isActive
+                ? "Tarefa ativada com sucesso!"
+                : "Tarefa desativada com sucesso!";
         }
 
-        await _taskListApiService.UpdateStatusAsync(id, model);
-
-        TempData["Success"] = "Status da tarefa atualizado com sucesso!";
-
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new
+        {
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            filter
+        });
     }
 
     [HttpGet]
@@ -136,11 +152,17 @@ public class TaskListController : Controller
         return View(task);
     }
 
-    [HttpPost, ActionName("Delete")]
+    [HttpPost("/TaskList/Delete", Name = "TaskListMvcDelete"), ActionName("Delete")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(Guid id)
     {
-        await _taskListApiService.DeleteAsync(id);
+        var deleted = await _taskListApiService.DeleteAsync(id);
+
+        if (!deleted)
+        {
+            TempData["Error"] = "Não foi possível excluir a tarefa. Remova as atribuições antes de excluí-la.";
+            return RedirectToAction(nameof(Index));
+        }
 
         TempData["Success"] = "Tarefa excluída com sucesso!";
 

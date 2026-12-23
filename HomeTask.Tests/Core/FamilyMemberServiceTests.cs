@@ -73,6 +73,17 @@ public class FamilyMemberServiceTests
         Assert.Empty(_repository.Members);
     }
 
+    [Fact]
+    public async Task AddAsync_DuplicateNameIgnoringCaseAndOuterWhitespace_ThrowsDuplicateNameException()
+    {
+        _repository.Members.Add(new FamilyMember("Ana", "ana@example.com", "5511999990001"));
+        var member = new FamilyMember("  aNA  ", "bia@example.com", "5511999990002");
+
+        await Assert.ThrowsAsync<DuplicateNameException>(() => CreateService().AddAsync(member));
+
+        Assert.Single(_repository.Members);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -121,6 +132,31 @@ public class FamilyMemberServiceTests
         Assert.Equal("ana@example.com", existing.Email);
         Assert.Equal("5511999990001", existing.Whatsapp);
         Assert.Equal("Ana Maria", _repository.Members.Single().Name);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MemberCanKeepItsOwnNameIgnoringCaseAndOuterWhitespace()
+    {
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        _repository.Members.Add(member);
+        member.Name = "  aNA  ";
+
+        await CreateService().UpdateAsync(member);
+
+        Assert.Equal("  aNA  ", Assert.Single(_repository.Members).Name);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NameUsedByAnotherMember_ThrowsDuplicateNameException()
+    {
+        var first = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        var second = new FamilyMember("Bia", "bia@example.com", "5511999990002");
+        _repository.Members.AddRange([first, second]);
+        second.Name = "  aNA  ";
+
+        await Assert.ThrowsAsync<DuplicateNameException>(() => CreateService().UpdateAsync(second));
+
+        Assert.Equal([first, second], _repository.Members);
     }
 
     [Fact]

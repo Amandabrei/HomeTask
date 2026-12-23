@@ -29,7 +29,6 @@ namespace HomeTask.HomeTask.Infra.Data
                     .IsRequired(false)
                     .HasMaxLength(254);
 
-
                 entity.HasIndex(x => x.Email)
                     .IsUnique();
 
@@ -47,11 +46,33 @@ namespace HomeTask.HomeTask.Infra.Data
 
                 entity.Property(x => x.NameTask)
                     .IsRequired();
+
+                entity.Property(x => x.Description)
+                    .IsRequired(false);
+
+                entity.Property(x => x.CreatedAt)
+                    .IsRequired();
+
+                entity.Property(x => x.IsActive)
+                    .IsRequired();
             });
 
             modelBuilder.Entity<TaskAssignment>(entity =>
             {
                 entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.AssignedAt)
+                    .IsRequired();
+
+                entity.Property(x => x.DueDate)
+                    .HasColumnType("date")
+                    .IsRequired();
+
+                entity.Property(x => x.Status)
+                    .IsRequired();
+
+                entity.Property(x => x.CompletedAt)
+                    .IsRequired(false);
 
                 entity.HasOne<TaskList>()
                     .WithMany()

@@ -136,6 +136,13 @@ namespace HomeTask.HomeTask.Api.Controllers
                     new { id = response.Id },
                     response);
             }
+            catch (DuplicateNameException exception)
+            {
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "Nome já cadastrado",
+                    exception.Message));
+            }
             catch (DuplicateEmailException exception)
             {
                 return Conflict(CreateProblemDetails(
@@ -185,6 +192,13 @@ namespace HomeTask.HomeTask.Api.Controllers
                 await _familyMemberService.UpdateAsync(existingMember);
 
                 return Ok(MapToResponse(existingMember));
+            }
+            catch (DuplicateNameException exception)
+            {
+                return Conflict(CreateProblemDetails(
+                    StatusCodes.Status409Conflict,
+                    "Nome já cadastrado",
+                    exception.Message));
             }
             catch (DuplicateEmailException exception)
             {

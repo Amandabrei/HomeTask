@@ -1,5 +1,4 @@
 using HomeTask.Core.Domain.Entities;
-using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Infra.Data;
 using HomeTask.HomeTask.Infra.Repositories;
 
@@ -14,10 +13,6 @@ public class TaskRepositoryTests
     [InlineData("Description", "desc", "Alpha,Zulu,Beta")]
     [InlineData("CreatedAt", "asc", "Zulu,Beta,Alpha")]
     [InlineData("CreatedAt", "desc", "Alpha,Beta,Zulu")]
-    [InlineData("DueDate", "asc", "Zulu,Beta,Alpha")]
-    [InlineData("DueDate", "desc", "Alpha,Beta,Zulu")]
-    [InlineData("Status", "asc", "Beta,Zulu,Alpha")]
-    [InlineData("Status", "desc", "Alpha,Zulu,Beta")]
     public async Task GetPagedAsync_SortsEverySupportedFieldInBothDirections(
         string sortBy,
         string sortDirection,
@@ -97,7 +92,7 @@ public class TaskRepositoryTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         var repository = new TaskRepository(database.Context);
-        var task = new TaskList("Lavar louça", "Após o jantar", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", "Após o jantar");
 
         await repository.AddAsync(task);
 
@@ -106,7 +101,6 @@ public class TaskRepositoryTests
 
         task.NameTask = "Limpar cozinha";
         task.Description = null;
-        task.DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
         task.IsActive = false;
         await repository.UpdateAsync(task);
 
@@ -114,7 +108,6 @@ public class TaskRepositoryTests
         Assert.NotNull(updated);
         Assert.Equal("Limpar cozinha", updated.NameTask);
         Assert.Null(updated.Description);
-        Assert.Equal(task.DueDate, updated.DueDate);
         Assert.False(updated.IsActive);
 
         await repository.DeleteAsync(task.Id);
@@ -126,22 +119,19 @@ public class TaskRepositoryTests
     {
         var tasks = new[]
         {
-            new TaskList("Alpha", "Zulu", DateOnly.FromDateTime(DateTime.Today).AddDays(3))
+            new TaskList("Alpha", "Zulu")
             {
                 CreatedAt = new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc),
-                Status = TaskState.Completed,
                 IsActive = true
             },
-            new TaskList("Beta", "Alpha", DateOnly.FromDateTime(DateTime.Today).AddDays(2))
+            new TaskList("Beta", "Alpha")
             {
                 CreatedAt = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
-                Status = TaskState.Pending,
                 IsActive = false
             },
-            new TaskList("Zulu", "Mike", DateOnly.FromDateTime(DateTime.Today).AddDays(1))
+            new TaskList("Zulu", "Mike")
             {
                 CreatedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
-                Status = TaskState.InProgress,
                 IsActive = false
             }
         };

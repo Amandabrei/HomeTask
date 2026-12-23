@@ -1,5 +1,4 @@
 using HomeTask.Core.Domain.Entities;
-using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,13 +11,20 @@ public class TaskServiceTests
     private TaskService CreateService() => new(_repository, NullLogger<TaskService>.Instance);
 
     [Fact]
-    public async Task AddAsync_ValidTask_PersistsTask()
+    public async Task AddAsync_ValidTask_PersistsReusableActivity()
     {
-        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var before = DateTime.UtcNow;
+        var task = new TaskList("Vacuum", "Clean the living room");
 
         await CreateService().AddAsync(task);
 
+        var after = DateTime.UtcNow;
         Assert.Contains(task, _repository.Tasks);
+        Assert.NotEqual(Guid.Empty, task.Id);
+        Assert.Equal("Vacuum", task.NameTask);
+        Assert.Equal("Clean the living room", task.Description);
+        Assert.InRange(task.CreatedAt, before, after);
+        Assert.True(task.IsActive);
     }
 
     [Theory]
@@ -27,59 +33,10 @@ public class TaskServiceTests
     [InlineData("   ")]
     public async Task AddAsync_EmptyName_ThrowsArgumentException(string? name)
     {
-        var task = new TaskList(name!, null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList(name!, null);
 
         await Assert.ThrowsAsync<ArgumentException>(() => CreateService().AddAsync(task));
         Assert.Empty(_repository.Tasks);
-    }
-
-    [Fact]
-    public async Task AddAsync_PastDueDate_ThrowsArgumentException()
-    {
-        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(-1));
-
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => CreateService().AddAsync(task));
-
-        Assert.Contains("não pode estar no passado", exception.Message);
-        Assert.Empty(_repository.Tasks);
-    }
-
-    [Fact]
-    public async Task UpdateAsync_PastDueDate_ThrowsArgumentExceptionWithoutPersisting()
-    {
-        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(-1));
-        _repository.Tasks.Add(task);
-
-        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().UpdateAsync(task));
-
-        Assert.Single(_repository.Tasks);
-    }
-
-    [Fact]
-    public async Task UpdateStatusAsync_ExistingTask_UpdatesStatus()
-    {
-        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
-        _repository.Tasks.Add(task);
-
-        var updated = await CreateService().UpdateStatusAsync(task.Id, TaskState.Completed);
-
-        Assert.True(updated);
-        Assert.Equal(TaskState.Completed, task.Status);
-    }
-
-    [Fact]
-    public async Task UpdateStatusAsync_UnknownTask_ReturnsFalse()
-    {
-        var updated = await CreateService().UpdateStatusAsync(Guid.NewGuid(), TaskState.Completed);
-
-        Assert.False(updated);
-        Assert.Empty(_repository.Tasks);
-    }
-
-    [Fact]
-    public async Task UpdateStatusAsync_UndefinedStatus_ThrowsArgumentException()
-    {
-        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().UpdateStatusAsync(Guid.NewGuid(), (TaskState)99));
     }
 
     [Fact]
@@ -91,8 +48,8 @@ public class TaskServiceTests
     [Fact]
     public async Task GetAllAsync_ReturnsAllTasks()
     {
-        var first = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
-        var second = new TaskList("Dishes", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2));
+        var first = new TaskList("Vacuum", null);
+        var second = new TaskList("Dishes", null);
         _repository.Tasks.AddRange([first, second]);
 
         var result = await CreateService().GetAllAsync();
@@ -103,7 +60,7 @@ public class TaskServiceTests
     [Fact]
     public async Task GetByIdAsync_ReturnsMatchingTask()
     {
-        var expected = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var expected = new TaskList("Vacuum", null);
         _repository.Tasks.Add(expected);
 
         var result = await CreateService().GetByIdAsync(expected.Id);
@@ -125,7 +82,7 @@ public class TaskServiceTests
     [InlineData("   ")]
     public async Task UpdateAsync_EmptyName_ThrowsArgumentExceptionWithoutUpdating(string? name)
     {
-        var existing = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var existing = new TaskList("Vacuum", null);
         _repository.Tasks.Add(existing);
         existing.NameTask = name!;
 
@@ -135,38 +92,64 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_ValidTask_PersistsChanges()
+    public async Task UpdateAsync_EmptyId_ThrowsArgumentExceptionWithoutPersisting()
     {
-        var task = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Vacuum", null) { Id = Guid.Empty };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService().UpdateAsync(task));
+
+        Assert.Empty(_repository.Tasks);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ValidTaskPersistsNameDescriptionAndActiveState()
+    {
+        var task = new TaskList("Vacuum", null);
         _repository.Tasks.Add(task);
         task.NameTask = "Clean the kitchen";
         task.Description = "Wipe counters and sweep";
+        task.IsActive = false;
 
         await CreateService().UpdateAsync(task);
 
         Assert.Same(task, Assert.Single(_repository.Tasks));
         Assert.Equal("Clean the kitchen", _repository.Tasks[0].NameTask);
         Assert.Equal("Wipe counters and sweep", _repository.Tasks[0].Description);
+        Assert.False(_repository.Tasks[0].IsActive);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ActivityWithAssignmentsReturnsFalseWithoutDeleting()
+    {
+        var task = new TaskList("Vacuum", null);
+        _repository.Tasks.Add(task);
+        _repository.HasAssignments = true;
+
+        var deleted = await CreateService().DeleteAsync(task.Id);
+
+        Assert.False(deleted);
+        Assert.Same(task, Assert.Single(_repository.Tasks));
     }
 
     [Fact]
     public async Task DeleteAsync_ExistingTask_RemovesOnlyThatTask()
     {
-        var toDelete = new TaskList("Vacuum", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
-        var remaining = new TaskList("Dishes", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2));
+        var toDelete = new TaskList("Vacuum", null);
+        var remaining = new TaskList("Dishes", null);
         _repository.Tasks.AddRange([toDelete, remaining]);
 
-        await CreateService().DeleteAsync(toDelete.Id);
+        var deleted = await CreateService().DeleteAsync(toDelete.Id);
 
+        Assert.True(deleted);
         Assert.Equal([remaining], _repository.Tasks);
     }
 
     [Fact]
     public async Task GetPagedAsync_ReturnsRequestedPageAndCorrectMetadata()
     {
-        var first = new TaskList("Alpha", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
-        var second = new TaskList("Beta", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2));
-        var third = new TaskList("Zulu", null, DateOnly.FromDateTime(DateTime.Today).AddDays(3));
+        var first = new TaskList("Alpha", null);
+        var second = new TaskList("Beta", null);
+        var third = new TaskList("Zulu", null);
         _repository.Tasks.AddRange([first, second, third]);
 
         var result = await CreateService().GetPagedAsync(2, 2, "NameTask", "DESC", null);
@@ -181,7 +164,7 @@ public class TaskServiceTests
     [Fact]
     public async Task GetPagedAsync_NoMatchesReturnsEmptyDataAndZeroPages()
     {
-        var task = new TaskList("Alpha", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Alpha", null);
         _repository.Tasks.Add(task);
 
         var result = await CreateService().GetPagedAsync(1, 10, "NameTask", "asc", "missing");
@@ -189,6 +172,25 @@ public class TaskServiceTests
         Assert.Equal(0, result.TotalRecords);
         Assert.Equal(0, result.TotalPages);
         Assert.Empty(result.Data);
+    }
+
+    [Theory]
+    [InlineData("asc", false, true)]
+    [InlineData("desc", true, false)]
+    public async Task GetPagedAsync_SortsByActiveState(
+        string sortDirection,
+        bool expectedFirst,
+        bool expectedLast)
+    {
+        var active = new TaskList("Active", null) { IsActive = true };
+        var inactive = new TaskList("Inactive", null) { IsActive = false };
+        _repository.Tasks.AddRange([active, inactive]);
+
+        var result = await CreateService().GetPagedAsync(1, 10, "IsActive", sortDirection, null);
+
+        Assert.Equal(2, result.TotalRecords);
+        Assert.Equal(expectedFirst, result.Data.First().IsActive);
+        Assert.Equal(expectedLast, result.Data.Last().IsActive);
     }
 
     [Theory]

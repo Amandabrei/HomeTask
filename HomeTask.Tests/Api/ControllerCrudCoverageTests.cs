@@ -3,6 +3,7 @@ using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Api.Controllers;
 using HomeTask.HomeTask.Api.DTOs.Requests;
 using HomeTask.HomeTask.Core.Enums;
+using HomeTask.Core.Services;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.AspNetCore.Mvc;
@@ -82,45 +83,44 @@ public class TaskListControllerCrudTests
     [Fact]
     public async Task GetAll_ReturnsMappedTasks()
     {
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
-        _repository.Tasks.Add(new TaskList("Lavar louça", null, dueDate));
+        _repository.Tasks.Add(new TaskList("Lavar louça", "Após o jantar"));
 
         var result = Assert.IsType<OkObjectResult>(await CreateController().GetAll());
         var response = Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskListResponse>>(result.Value);
         var taskResponse = Assert.Single(response);
         Assert.Equal("Lavar louça", taskResponse.NameTask);
-        Assert.Equal(dueDate, taskResponse.DueDate);
+        Assert.Equal("Após o jantar", taskResponse.Description);
+        Assert.True(taskResponse.IsActive);
     }
 
     [Fact]
     public async Task GetById_ExistingTask_ReturnsMappedTask()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", "Após o jantar");
         _repository.Tasks.Add(task);
 
         var result = Assert.IsType<OkObjectResult>(await CreateController().GetById(task.Id));
         var response = Assert.IsType<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskListResponse>(result.Value);
         Assert.Equal(task.Id, response.Id);
-        Assert.Equal(task.DueDate, response.DueDate);
+        Assert.Equal(task.NameTask, response.NameTask);
+        Assert.Equal(task.Description, response.Description);
     }
 
     [Fact]
     public async Task Update_ExistingTask_ReturnsNoContentAndPersistsChanges()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", null);
         _repository.Tasks.Add(task);
 
         var result = await CreateController().Update(task.Id, new TaskListUpdateRequest
         {
             NameTask = "Limpar cozinha",
-            Description = "Depois do jantar",
-            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2)
+            Description = "Depois do jantar"
         });
 
         Assert.IsType<NoContentResult>(result);
         Assert.Equal("Limpar cozinha", task.NameTask);
         Assert.Equal("Depois do jantar", task.Description);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(2), task.DueDate);
     }
 
     [Fact]
@@ -128,20 +128,18 @@ public class TaskListControllerCrudTests
     {
         var result = await CreateController().Update(Guid.NewGuid(), new TaskListUpdateRequest
         {
-            NameTask = "Lavar louça",
-            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
+            NameTask = "Lavar louça"
         });
 
         Assert.IsType<NotFoundObjectResult>(result);
     }
 
     [Fact]
-    public async Task Create_PastDueDate_ReturnsBadRequest()
+    public async Task Create_EmptyName_ReturnsBadRequest()
     {
         var result = await CreateController().Create(new TaskListCreateRequest
         {
-            NameTask = "Lavar louça",
-            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(-1)
+            NameTask = " "
         });
 
         Assert.IsType<BadRequestObjectResult>(result);
@@ -149,14 +147,14 @@ public class TaskListControllerCrudTests
     }
 
     [Fact]
-    public async Task GetPaged_ReturnsMappedPageAndDateOnlyDueDates()
+    public async Task GetPaged_ReturnsMappedPageAndPaginationMetadata()
     {
-        var alpha = new TaskList("Alpha", "Primeira", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
-        var beta = new TaskList("Beta", "Segunda", DateOnly.FromDateTime(DateTime.Today).AddDays(2));
-        var gamma = new TaskList("Gamma", "Terceira", DateOnly.FromDateTime(DateTime.Today).AddDays(3));
+        var alpha = new TaskList("Alpha", "Primeira");
+        var beta = new TaskList("Beta", "Segunda");
+        var gamma = new TaskList("Gamma", "Terceira");
         _repository.Tasks.AddRange([alpha, beta, gamma]);
 
-        var result = Assert.IsType<OkObjectResult>(await CreateController().GetPaged(2, 1, "DueDate", "desc", null));
+        var result = Assert.IsType<OkObjectResult>(await CreateController().GetPaged(2, 1, "NameTask", "desc", null));
         var response = Assert.IsType<global::HomeTask.Core.Models.Responses.PagedResponse<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskListResponse>>(result.Value);
         var task = Assert.Single(response.Data);
 
@@ -165,7 +163,7 @@ public class TaskListControllerCrudTests
         Assert.Equal(3, response.TotalRecords);
         Assert.Equal(3, response.TotalPages);
         Assert.Equal(beta.Id, task.Id);
-        Assert.Equal(beta.DueDate, task.DueDate);
+        Assert.Equal(beta.NameTask, task.NameTask);
     }
 
     [Theory]
@@ -202,7 +200,7 @@ public class TaskListControllerCrudTests
     [Fact]
     public async Task Delete_ExistingTask_ReturnsNoContentAndRemovesTask()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", null);
         _repository.Tasks.Add(task);
 
         var result = await CreateController().Delete(task.Id);
@@ -268,9 +266,20 @@ public class TaskAssignmentControllerCrudTests
     }
 
     [Fact]
-    public async Task GetByTaskId_MissingTask_ReturnsNotFound()
+    public async Task GetByTaskIdAndMemberId_EmptyIdsReturnBadRequest()
     {
-        Assert.IsType<NotFoundObjectResult>(await CreateController().GetByTaskId(Guid.NewGuid()));
+        var controller = CreateController();
+
+        Assert.IsType<BadRequestObjectResult>(await controller.GetByTaskId(Guid.Empty));
+        Assert.IsType<BadRequestObjectResult>(await controller.GetByFamilyMemberId(Guid.Empty));
+    }
+
+    [Fact]
+    public async Task GetByTaskId_UnknownTaskReturnsEmptyAssignments()
+    {
+        var result = Assert.IsType<OkObjectResult>(await CreateController().GetByTaskId(Guid.NewGuid()));
+        var response = Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>>(result.Value);
+        Assert.Empty(response);
     }
 
     [Fact]
@@ -284,9 +293,11 @@ public class TaskAssignmentControllerCrudTests
     }
 
     [Fact]
-    public async Task GetByFamilyMemberId_MissingMember_ReturnsNotFound()
+    public async Task GetByFamilyMemberId_UnknownMemberReturnsEmptyAssignments()
     {
-        Assert.IsType<NotFoundObjectResult>(await CreateController().GetByFamilyMemberId(Guid.NewGuid()));
+        var result = Assert.IsType<OkObjectResult>(await CreateController().GetByFamilyMemberId(Guid.NewGuid()));
+        var response = Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>>(result.Value);
+        Assert.Empty(response);
     }
 
     [Fact]
@@ -295,7 +306,8 @@ public class TaskAssignmentControllerCrudTests
         var result = await CreateController().Create(new TaskAssignmentCreateRequest
         {
             TaskListId = Guid.NewGuid(),
-            FamilyMemberId = Guid.NewGuid()
+            FamilyMemberId = Guid.NewGuid(),
+            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
         });
 
         Assert.IsType<NotFoundObjectResult>(result);
@@ -307,10 +319,31 @@ public class TaskAssignmentControllerCrudTests
         var result = await CreateController().Create(new TaskAssignmentCreateRequest
         {
             TaskListId = Guid.Empty,
-            FamilyMemberId = Guid.NewGuid()
+            FamilyMemberId = Guid.NewGuid(),
+            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
         });
 
         Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Create_InactiveTaskReturnsConflict()
+    {
+        var task = new TaskList("Inactive", null) { IsActive = false };
+        var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
+        _taskRepository.Tasks.Add(task);
+        _memberRepository.Members.Add(member);
+
+        var result = Assert.IsType<ConflictObjectResult>(await CreateController().Create(new TaskAssignmentCreateRequest
+        {
+            TaskListId = task.Id,
+            FamilyMemberId = member.Id,
+            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
+        }));
+        var problem = Assert.IsType<ProblemDetails>(result.Value);
+
+        Assert.Equal(409, problem.Status);
+        Assert.Empty(_assignmentRepository.Assignments);
     }
 
     [Fact]
@@ -325,7 +358,8 @@ public class TaskAssignmentControllerCrudTests
         Assert.Equal(assignment.Id, item.Id);
         Assert.Equal("Lavar louça", item.TaskName);
         Assert.Equal("Ana", item.FamilyMemberName);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(1), item.TaskDueDate);
+        Assert.Equal(assignment.DueDate, item.DueDate);
+        Assert.Equal(assignment.Status, item.Status);
     }
 
     [Theory]
@@ -371,9 +405,9 @@ public class TaskAssignmentControllerCrudTests
 
     private TaskAssignment AddValidAssignment()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", null);
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
-        var assignment = new TaskAssignment(task.Id, member.Id);
+        var assignment = new TaskAssignment(task.Id, member.Id, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _taskRepository.Tasks.Add(task);
         _memberRepository.Members.Add(member);
         _assignmentRepository.Assignments.Add(assignment);

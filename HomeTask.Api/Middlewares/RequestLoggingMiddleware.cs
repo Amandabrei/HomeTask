@@ -28,6 +28,12 @@ namespace HomeTask.Api.Middlewares
         {
             var stopwatch = Stopwatch.StartNew();
 
+            _logger.LogInformation(
+                "Requisição recebida {Method} {Path}. TraceId: {TraceId}",
+                context.Request.Method,
+                context.Request.Path,
+                context.TraceIdentifier);
+
             try
             {
                 await _next(context);

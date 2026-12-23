@@ -1,6 +1,7 @@
 ﻿using HomeTask.Front.Models;
 using HomeTask.Front.Models.TaskAssignments;
 using HomeTask.Front.Services;
+using HomeTask.HomeTask.Core.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Text;
@@ -30,11 +31,21 @@ public class TaskAssignmentsController : Controller
         var tasks = await _taskListApiService.GetAllAsync();
         var members = await _familyMemberApiService.GetAllAsync();
 
+        var availableTasks = tasks
+            .Where(t => t.IsActive || t.Id == selectedTaskId)
+            .ToList();
+
         ViewBag.Tasks = new SelectList(
-            tasks, "Id", "NameTask", selectedTaskId);
+            availableTasks,
+            "Id",
+            "NameTask",
+            selectedTaskId);
 
         ViewBag.FamilyMembers = new SelectList(
-            members, "Id", "Name", selectedMemberId);
+            members,
+            "Id",
+            "Name",
+            selectedMemberId);
     }
 
     private async Task<List<TaskAssignmentResponseModel>> AddNamesAsync(
@@ -61,7 +72,6 @@ public class TaskAssignmentsController : Controller
                 task?.NameTask ?? "Tarefa não encontrada";
 
             assignment.TaskDescription = task?.Description;
-            assignment.TaskDueDate = task?.DueDate;
         }
 
         return assignments;
@@ -75,7 +85,11 @@ public class TaskAssignmentsController : Controller
         string? filter = null)
     {
         var assignments = await _assignmentApiService.GetPagedAsync(
-            page, pageSize, sortBy, sortDirection, filter);
+            page,
+            pageSize,
+            sortBy,
+            sortDirection,
+            filter);
 
         return View(assignments);
     }
@@ -87,7 +101,9 @@ public class TaskAssignmentsController : Controller
         string? filter = null)
     {
         var assignments = await _assignmentApiService.GetAllForExportAsync(
-            sortBy, sortDirection, filter);
+            sortBy,
+            sortDirection,
+            filter);
 
         assignments = await AddNamesAsync(assignments);
 
@@ -113,9 +129,14 @@ public class TaskAssignmentsController : Controller
 
         foreach (var item in assignments)
         {
-            var status = item.CompletedAt.HasValue
-                ? "Concluída"
-                : "Pendente";
+            var status = item.Status switch
+            {
+                TaskState.Pending => "Pendente",
+                TaskState.InProgress => "Em andamento",
+                TaskState.Completed => "Concluída",
+                TaskState.Canceled => "Cancelada",
+                _ => "Desconhecido"
+            };
 
             var values = new[]
             {
@@ -127,7 +148,7 @@ public class TaskAssignmentsController : Controller
                 FormatDate(item.AssignedAt),
                 FormatNullableDate(item.CompletedAt),
                 status,
-                FormatNullableDateOnly(item.TaskDueDate)
+                FormatDateOnly(item.DueDate)
             };
 
             builder.AppendLine(string.Join(";",
@@ -137,11 +158,9 @@ public class TaskAssignmentsController : Controller
         return builder.ToString();
     }
 
-    private static string FormatNullableDateOnly(DateOnly? date)
+    private static string FormatDateOnly(DateOnly date)
     {
-        return date.HasValue
-            ? date.Value.ToString("dd/MM/yyyy")
-            : string.Empty;
+        return date.ToString("dd/MM/yyyy");
     }
 
     private static string FormatDate(DateTime date)
@@ -188,24 +207,28 @@ public class TaskAssignmentsController : Controller
     public async Task<IActionResult> Create()
     {
         await LoadSelectListsAsync();
+
         return View();
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TaskAssignmentCreateModel model)
+    public async Task<IActionResult> Create(
+        TaskAssignmentCreateModel model)
     {
         if (!ModelState.IsValid)
         {
             await LoadSelectListsAsync(
-                model.TaskListId, model.FamilyMemberId);
+                model.TaskListId,
+                model.FamilyMemberId);
 
             return View(model);
         }
 
         await _assignmentApiService.CreateAsync(model);
 
-        TempData["Success"] = "Atribuição cadastrada com sucesso!";
+        TempData["Success"] =
+            "Atribuição cadastrada com sucesso!";
 
         return RedirectToAction(nameof(Index));
     }
@@ -235,11 +258,13 @@ public class TaskAssignmentsController : Controller
         {
             TaskListId = assignment.TaskListId,
             FamilyMemberId = assignment.FamilyMemberId,
-            CompletedAt = assignment.CompletedAt
+            DueDate = assignment.DueDate,
+            Status = assignment.Status
         };
 
         await LoadSelectListsAsync(
-            model.TaskListId, model.FamilyMemberId);
+            model.TaskListId,
+            model.FamilyMemberId);
 
         return View(model);
     }
@@ -253,14 +278,16 @@ public class TaskAssignmentsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadSelectListsAsync(
-                model.TaskListId, model.FamilyMemberId);
+                model.TaskListId,
+                model.FamilyMemberId);
 
             return View(model);
         }
 
         await _assignmentApiService.UpdateAsync(id, model);
 
-        TempData["Success"] = "Atribuição atualizada com sucesso!";
+        TempData["Success"] =
+            "Atribuição atualizada com sucesso!";
 
         return RedirectToAction(nameof(Index));
     }
@@ -284,7 +311,8 @@ public class TaskAssignmentsController : Controller
     {
         await _assignmentApiService.DeleteAsync(id);
 
-        TempData["Success"] = "Atribuição excluída com sucesso!";
+        TempData["Success"] =
+            "Atribuição excluída com sucesso!";
 
         return RedirectToAction(nameof(Index));
     }
@@ -292,7 +320,8 @@ public class TaskAssignmentsController : Controller
     [HttpGet]
     public async Task<IActionResult> ByTask(Guid taskId)
     {
-        var assignments = await _assignmentApiService.GetByTaskIdAsync(taskId);
+        var assignments =
+            await _assignmentApiService.GetByTaskIdAsync(taskId);
 
         assignments = await AddNamesAsync(assignments);
 
@@ -305,7 +334,8 @@ public class TaskAssignmentsController : Controller
     public async Task<IActionResult> ByMember(Guid familyMemberId)
     {
         var assignments =
-            await _assignmentApiService.GetByFamilyMemberIdAsync(familyMemberId);
+            await _assignmentApiService.GetByFamilyMemberIdAsync(
+                familyMemberId);
 
         assignments = await AddNamesAsync(assignments);
 
@@ -315,7 +345,8 @@ public class TaskAssignmentsController : Controller
     }
 
     private static PagedResponseModel<TaskAssignmentResponseModel>
-        CreatePagedResponse(List<TaskAssignmentResponseModel> assignments)
+        CreatePagedResponse(
+            List<TaskAssignmentResponseModel> assignments)
     {
         return new PagedResponseModel<TaskAssignmentResponseModel>
         {

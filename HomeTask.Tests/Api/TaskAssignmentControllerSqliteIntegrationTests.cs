@@ -2,6 +2,8 @@ using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
 using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Api.DTOs.Requests;
+using HomeTask.Core.Services;
+using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.HomeTask.Infra.Repositories;
 using HomeTask.Tests.Infra;
@@ -60,7 +62,8 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         Assert.Equal(1, response.TotalPages);
         Assert.Equal(records.Task.NameTask, item.TaskName);
         Assert.Equal(records.Member.Name, item.FamilyMemberName);
-        Assert.Equal(records.Task.DueDate, item.TaskDueDate);
+        Assert.Equal(records.Assignment.DueDate, item.DueDate);
+        Assert.Equal(records.Assignment.Status, item.Status);
         Assert.Equal(400, Assert.IsType<ProblemDetails>(invalid.Value).Status);
     }
 
@@ -85,13 +88,13 @@ public class TaskAssignmentControllerSqliteIntegrationTests
             Assert.IsType<OkObjectResult>(await controller.GetByTaskId(records.Task.Id)).Value);
         var byMember = Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>>(
             Assert.IsType<OkObjectResult>(await controller.GetByFamilyMemberId(records.Member.Id)).Value);
-        var missingTask = Assert.IsType<NotFoundObjectResult>(await controller.GetByTaskId(Guid.NewGuid()));
-        var missingMember = Assert.IsType<NotFoundObjectResult>(await controller.GetByFamilyMemberId(Guid.NewGuid()));
+        var unknownTask = Assert.IsType<OkObjectResult>(await controller.GetByTaskId(Guid.NewGuid()));
+        var unknownMember = Assert.IsType<OkObjectResult>(await controller.GetByFamilyMemberId(Guid.NewGuid()));
 
         Assert.Equal(records.Assignment.Id, Assert.Single(byTask).Id);
         Assert.Equal(records.Assignment.Id, Assert.Single(byMember).Id);
-        Assert.Equal("Tarefa não encontrada", Assert.IsType<ProblemDetails>(missingTask.Value).Title);
-        Assert.Equal("Integrante não encontrado", Assert.IsType<ProblemDetails>(missingMember.Value).Title);
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>>(unknownTask.Value));
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>>(unknownMember.Value));
     }
 
     [Fact]
@@ -101,26 +104,33 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         var records = await AddReferencesAsync(database.Context);
         var controller = CreateController(database.Context);
 
+        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
         var created = Assert.IsType<CreatedAtActionResult>(await controller.Create(new TaskAssignmentCreateRequest
         {
             TaskListId = records.Task.Id,
-            FamilyMemberId = records.Member.Id
+            FamilyMemberId = records.Member.Id,
+            DueDate = dueDate
         }));
         var response = Assert.IsType<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskAssignmentResponse>(created.Value);
         var invalid = Assert.IsType<BadRequestObjectResult>(await controller.Create(new TaskAssignmentCreateRequest
         {
             TaskListId = Guid.Empty,
-            FamilyMemberId = records.Member.Id
+            FamilyMemberId = records.Member.Id,
+            DueDate = dueDate
         }));
         var missing = Assert.IsType<NotFoundObjectResult>(await controller.Create(new TaskAssignmentCreateRequest
         {
             TaskListId = Guid.NewGuid(),
-            FamilyMemberId = records.Member.Id
+            FamilyMemberId = records.Member.Id,
+            DueDate = dueDate
         }));
         var persisted = await new TaskAssignmentRepository(database.Context).GetByIdAsync(response.Id);
 
         Assert.Equal(records.Task.Id, response.TaskListId);
         Assert.Equal(records.Member.Id, response.FamilyMemberId);
+        Assert.Equal(dueDate, response.DueDate);
+        Assert.Equal(TaskState.Pending, response.Status);
+        Assert.Null(response.CompletedAt);
         Assert.Equal(response.Id, persisted?.Id);
         Assert.Equal(400, Assert.IsType<ProblemDetails>(invalid.Value).Status);
         Assert.Equal(404, Assert.IsType<ProblemDetails>(missing.Value).Status);
@@ -133,22 +143,31 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         var original = await AddAssignmentAsync(database.Context);
         var replacement = await AddReferencesAsync(database.Context, "Arrumar sala", "Bia");
         var controller = CreateController(database.Context);
+        var updateStartedAt = DateTime.UtcNow;
+        var updatedDueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(4);
 
         var updated = await controller.Update(original.Assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = replacement.Task.Id,
             FamilyMemberId = replacement.Member.Id,
-            CompletedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc)
+            DueDate = updatedDueDate,
+            Status = TaskState.Completed
         });
+        var updateFinishedAt = DateTime.UtcNow;
+        var actualCompletedAt = Assert.IsType<DateTime>(original.Assignment.CompletedAt);
         var invalid = Assert.IsType<BadRequestObjectResult>(await controller.Update(original.Assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = Guid.Empty,
-            FamilyMemberId = replacement.Member.Id
+            FamilyMemberId = replacement.Member.Id,
+            DueDate = updatedDueDate,
+            Status = TaskState.Pending
         }));
         var missingReference = Assert.IsType<NotFoundObjectResult>(await controller.Update(original.Assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = Guid.NewGuid(),
-            FamilyMemberId = replacement.Member.Id
+            FamilyMemberId = replacement.Member.Id,
+            DueDate = updatedDueDate,
+            Status = TaskState.Pending
         }));
         var missingAssignment = Assert.IsType<NotFoundObjectResult>(await controller.Update(Guid.NewGuid(), new TaskAssignmentUpdateRequest()));
         await database.Context.Entry(original.Assignment).ReloadAsync();
@@ -157,7 +176,11 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         Assert.IsType<NoContentResult>(updated);
         Assert.Equal(replacement.Task.Id, persisted?.TaskListId);
         Assert.Equal(replacement.Member.Id, persisted?.FamilyMemberId);
-        Assert.Equal(new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), persisted?.CompletedAt);
+        Assert.Equal(updatedDueDate, persisted?.DueDate);
+        Assert.Equal(TaskState.Completed, persisted?.Status);
+        Assert.Equal(DateTimeKind.Utc, actualCompletedAt.Kind);
+        Assert.InRange(actualCompletedAt, updateStartedAt, updateFinishedAt);
+        Assert.Equal(actualCompletedAt, persisted?.CompletedAt);
         Assert.Equal(400, Assert.IsType<ProblemDetails>(invalid.Value).Status);
         Assert.Equal(404, Assert.IsType<ProblemDetails>(missingReference.Value).Status);
         Assert.Equal("Atribuição não encontrada", Assert.IsType<ProblemDetails>(missingAssignment.Value).Title);
@@ -195,7 +218,10 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         global::HomeTask.HomeTask.Infra.Data.HomeTaskDbContext context)
     {
         var records = await AddReferencesAsync(context);
-        var assignment = new TaskAssignment(records.Task.Id, records.Member.Id);
+        var assignment = new TaskAssignment(
+            records.Task.Id,
+            records.Member.Id,
+            DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         await new TaskAssignmentRepository(context).AddAsync(assignment);
         return (records.Task, records.Member, assignment);
     }
@@ -205,7 +231,7 @@ public class TaskAssignmentControllerSqliteIntegrationTests
         string taskName = "Lavar louça",
         string memberName = "Ana")
     {
-        var task = new TaskList(taskName, "Depois do jantar", DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList(taskName, "Depois do jantar");
         var whatsapp = memberName == "Ana" ? "5511999990001" : "5511999990002";
         var member = new FamilyMember(memberName, $"{memberName.ToLowerInvariant()}@example.com", whatsapp);
         await new TaskRepository(context).AddAsync(task);

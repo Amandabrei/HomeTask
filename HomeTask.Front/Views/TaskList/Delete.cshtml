@@ -30,15 +30,16 @@
                 <dt class="col-sm-3">Descrição</dt>
                 <dd class="col-sm-9">@Model.Description</dd>
 
-                <dt class="col-sm-3">Prazo</dt>
-                <dd class="col-sm-9">@Model.DueDate.ToString("dd/MM/yyyy")</dd>
+                <dt class="col-sm-3">Data de criação</dt>
+                <dd class="col-sm-9">@Model.CreatedAt.ToString("dd/MM/yyyy")</dd>
 
-                <dt class="col-sm-3">Status</dt>
-                <dd class="col-sm-9">@Model.Status</dd>
+                <dt class="col-sm-3">Ativa</dt>
+                <dd class="col-sm-9">@(Model.IsActive ? "Sim" : "Não")</dd>
 
             </dl>
 
-            <form asp-action="Delete" method="post">
+            <form asp-route="TaskListMvcDelete" method="post">
+                @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
 
                 <div class="d-flex flex-wrap gap-2">

@@ -1,10 +1,6 @@
 using System.Reflection;
+using HomeTask.Api.Extensions;
 using HomeTask.Api.Middlewares;
-using HomeTask.HomeTask.Core.Interfaces;
-using HomeTask.HomeTask.Core.Services;
-using HomeTask.HomeTask.Infra.Data;
-using HomeTask.HomeTask.Infra.Repositories;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,47 +11,11 @@ builder.Logging.AddSimpleConsole(options =>
     options.UseUtcTimestamp = false;
 });
 
-if (builder.Environment.IsEnvironment("Testing"))
-{
-    var databasePath = Path.GetFullPath(
-        Path.Combine(
-            builder.Environment.ContentRootPath,
-            "..",
-            "HomeTask.db"
-        )
-    );
-
-    builder.Services.AddDbContext<HomeTaskDbContext>(options =>
-        options.UseSqlite($"Data Source={databasePath}"));
-}
-else
-{
-    var connectionStringName = builder.Environment.IsDevelopment()
-        ? "PostgreSqlLocal"
-        : builder.Environment.IsProduction()
-            ? "PostgreSqlProduction"
-            : throw new InvalidOperationException(
-                $"O ambiente '{builder.Environment.EnvironmentName}' não possui um provedor de banco configurado."
-            );
-    var connectionString = builder.Configuration
-        .GetConnectionString(connectionStringName);
-
-    if (string.IsNullOrWhiteSpace(connectionString))
-    {
-        throw new InvalidOperationException(
-            $"A connection string 'ConnectionStrings:{connectionStringName}' não foi configurada."
-        );
-    }
-
-    builder.Services.AddDbContext<HomeTaskDbContext>(options =>
-        options.UseNpgsql(
-            connectionString,
-            npgsqlOptions =>
-                npgsqlOptions.MigrationsAssembly(
-                    "HomeTask.PostgreSqlMigrations"
-                )
-        ));
-}
+// Registra o banco de dados, serviços e repositórios.
+builder.Services.AddHomeTaskApiServices(
+    builder.Configuration,
+    builder.Environment
+);
 
 builder.Services.AddControllers();
 
@@ -74,14 +34,6 @@ builder.Services.AddSwaggerGen(options =>
 
     options.IncludeXmlComments(xmlPath);
 });
-
-builder.Services.AddScoped<FamilyMemberService>();
-builder.Services.AddScoped<TaskService>();
-builder.Services.AddScoped<TaskAssignmentService>();
-
-builder.Services.AddScoped<IFamilyMemberRepository, FamilyMemberRepository>();
-builder.Services.AddScoped<ITaskRepository, TaskRepository>();
-builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>();
 
 var app = builder.Build();
 

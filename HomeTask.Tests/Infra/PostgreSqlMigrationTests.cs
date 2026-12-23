@@ -18,7 +18,7 @@ public class PostgreSqlMigrationTests
         var upOperations = migration.UpOperations;
         var taskTable = Assert.IsType<CreateTableOperation>(
             Assert.Single(upOperations.OfType<CreateTableOperation>(), operation => operation.Name == "Tasks"));
-        var dueDateColumn = Assert.Single(taskTable.Columns, column => column.Name == nameof(TaskList.DueDate));
+        var dueDateColumn = Assert.Single(taskTable.Columns, column => column.Name == "DueDate");
         var downOperations = migration.DownOperations;
 
         Assert.Equal(typeof(DateOnly), dueDateColumn.ClrType);
@@ -34,11 +34,47 @@ public class PostgreSqlMigrationTests
     }
 
     [Fact]
+    public void MoveDueDateAndStatusMigrationTransfersFieldsBetweenTaskAndAssignmentTables()
+    {
+        var migration = new MoveDueDateAndStatusToTaskAssignments();
+        var up = migration.UpOperations;
+        var down = migration.DownOperations;
+
+        Assert.Contains(up.OfType<AddColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "DueDate" && operation.IsNullable);
+        Assert.Contains(up.OfType<AddColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "Status" && operation.IsNullable);
+        Assert.Contains(up.OfType<SqlOperation>(), operation =>
+            operation.Sql.Contains("UPDATE \"TaskAssignments\"", StringComparison.Ordinal));
+        Assert.Contains(up.OfType<AlterColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "DueDate" && !operation.IsNullable);
+        Assert.Contains(up.OfType<AlterColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "Status" && !operation.IsNullable);
+        Assert.Contains(up.OfType<DropColumnOperation>(), operation =>
+            operation.Table == "Tasks" && operation.Name == "DueDate");
+        Assert.Contains(up.OfType<DropColumnOperation>(), operation =>
+            operation.Table == "Tasks" && operation.Name == "Status");
+
+        Assert.Contains(down.OfType<AddColumnOperation>(), operation =>
+            operation.Table == "Tasks" && operation.Name == "DueDate" && operation.IsNullable);
+        Assert.Contains(down.OfType<AddColumnOperation>(), operation =>
+            operation.Table == "Tasks" && operation.Name == "Status" && operation.IsNullable);
+        Assert.Contains(down.OfType<SqlOperation>(), operation =>
+            operation.Sql.Contains("ORDER BY assignment.\"AssignedAt\" DESC", StringComparison.Ordinal));
+        Assert.Contains(down.OfType<DropColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "DueDate");
+        Assert.Contains(down.OfType<DropColumnOperation>(), operation =>
+            operation.Table == "TaskAssignments" && operation.Name == "Status");
+    }
+
+    [Fact]
     public void InitialMigration_TargetModelMapsDueDateAsDateOnly()
     {
         var migration = new InitialPostgreSqlCreate();
 
-        AssertDueDateIsDateOnly(migration.TargetModel);
+        AssertDueDateIsDateOnly(
+            migration.TargetModel,
+            typeof(TaskList).FullName!);
     }
 
     [Fact]
@@ -50,14 +86,16 @@ public class PostgreSqlMigrationTests
         var snapshot = Assert.IsAssignableFrom<ModelSnapshot>(
             Activator.CreateInstance(snapshotType, nonPublic: true));
 
-        AssertDueDateIsDateOnly(snapshot.Model);
+        AssertDueDateIsDateOnly(
+            snapshot.Model,
+            typeof(TaskAssignment).FullName!);
     }
 
-    private static void AssertDueDateIsDateOnly(IModel model)
+    private static void AssertDueDateIsDateOnly(IModel model, string entityName)
     {
         var taskEntity = Assert.Single(model.GetEntityTypes(),
-            entity => entity.Name == typeof(TaskList).FullName);
-        var dueDate = taskEntity.FindProperty(nameof(TaskList.DueDate));
+            entity => entity.Name == entityName);
+        var dueDate = taskEntity.FindProperty("DueDate");
 
         Assert.NotNull(dueDate);
         Assert.Equal(typeof(DateOnly), dueDate.ClrType);

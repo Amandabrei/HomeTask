@@ -2,6 +2,7 @@ using HomeTask.Core.Domain.Entities;
 using HomeTask.Core.Models.Responses;
 using HomeTask.HomeTask.Core.Interfaces;
 using HomeTask.HomeTask.Core.Services;
+using HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -40,7 +41,7 @@ public class ServiceFailurePathTests
         var service = CreateTaskService("AddAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.AddAsync(new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))));
+            service.AddAsync(new TaskList("Tarefa", null)));
     }
 
     [Fact]
@@ -49,16 +50,16 @@ public class ServiceFailurePathTests
         var service = CreateTaskService("UpdateAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.UpdateAsync(new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))));
+            service.UpdateAsync(new TaskList("Tarefa", null)));
     }
 
     [Fact]
-    public async Task TaskService_UpdateStatusAsyncRethrowsRepositoryFailure()
+    public async Task TaskAssignmentService_UpdateWithCompletionStateRethrowsRepositoryFailure()
     {
-        var service = CreateTaskService("UpdateAsync");
+        var (service, _, member, assignment) = CreateTaskAssignmentService("UpdateAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.UpdateStatusAsync(Guid.NewGuid(), global::HomeTask.HomeTask.Core.Enums.TaskState.Completed));
+            service.UpdateAsync(assignment.Id, assignment.TaskListId, member.Id, markCompleted: true));
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public class ServiceFailurePathTests
         var (service, _, _, _) = CreateTaskAssignmentService("GetPagedAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.GetPagedAsync(1, 10, "TaskName", "asc", null));
+            service.GetPagedAsync(1, 10, null, "TaskName", "asc"));
     }
 
     [Fact]
@@ -116,10 +117,11 @@ public class ServiceFailurePathTests
         var (service, _, _, _) = CreateTaskAssignmentService("GetAllForExportAsync");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.GetAllForExportAsync("TaskName", "asc", null));
+            service.GetAllForExportAsync(null, "TaskName", "asc"));
     }
 
     [Theory]
+    [InlineData(0, 10, "TaskName", "asc")]
     [InlineData(1, 0, "TaskName", "asc")]
     [InlineData(1, 101, "TaskName", "asc")]
     [InlineData(1, 10, "Unknown", "asc")]
@@ -134,6 +136,19 @@ public class ServiceFailurePathTests
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             service.GetPagedAsync(page, pageSize, sortBy, sortDirection, null));
+    }
+
+    [Theory]
+    [InlineData("Unknown", "asc")]
+    [InlineData("TaskName", "sideways")]
+    public async Task TaskAssignmentService_GetAllForExportAsyncRejectsInvalidParameters(
+        string sortBy,
+        string sortDirection)
+    {
+        var (service, _, _, _) = CreateTaskAssignmentService("unused");
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.GetAllForExportAsync(null, sortBy, sortDirection));
     }
 
     [Fact]
@@ -197,9 +212,12 @@ public class ServiceFailurePathTests
     private static (TaskAssignmentService Service, TaskList Task, FamilyMember Member, TaskAssignment Assignment)
         CreateTaskAssignmentService(string failureMethod)
     {
-        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Tarefa", null);
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
-        var assignment = new TaskAssignment(task.Id, member.Id);
+        var assignment = new TaskAssignment(
+            task.Id,
+            member.Id,
+            DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         var taskRepository = new InMemoryTaskRepository();
         var memberRepository = new InMemoryFamilyMemberRepository();
         taskRepository.Tasks.Add(task);
@@ -222,7 +240,7 @@ public class ServiceFailurePathTests
 
     private sealed class FaultingTaskRepository(string failureMethod) : ITaskRepository
     {
-        private readonly TaskList _task = new("Existing", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        private readonly TaskList _task = new("Existing", null);
 
         public Task<IEnumerable<TaskList>> GetAllAsync() =>
             ResultOrFailure<IEnumerable<TaskList>>("GetAllAsync", [_task]);
@@ -243,6 +261,9 @@ public class ServiceFailurePathTests
         public Task UpdateAsync(TaskList task) => FailureOrCompleted("UpdateAsync");
 
         public Task DeleteAsync(Guid id) => FailureOrCompleted("DeleteAsync");
+
+        public Task<bool> HasAssignmentsAsync(Guid taskId) =>
+            ResultOrFailure("HasAssignmentsAsync", false);
 
         private Task<T> ResultOrFailure<T>(string operation, T result)
         {
@@ -319,6 +340,9 @@ public class ServiceFailurePathTests
 
         public Task<FamilyMember?> GetByIdAsync(Guid id) =>
             ResultOrFailure<FamilyMember?>("GetByIdAsync", null);
+
+        public Task<FamilyMember?> GetByNameAsync(string name) =>
+            ResultOrFailure<FamilyMember?>("GetByNameAsync", null);
 
         public Task<FamilyMember?> GetByEmailAsync(string email) =>
             ResultOrFailure<FamilyMember?>("GetByEmailAsync", null);

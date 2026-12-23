@@ -1,25 +1,35 @@
 ﻿using HomeTask.Core.Domain.Entities;
 using HomeTask.Core.Models.Responses;
+using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Interfaces;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 
-namespace HomeTask.HomeTask.Core.Services
+namespace HomeTask.Core.Services
 {
     public class TaskAssignmentService
     {
-        private readonly ITaskAssignmentRepository _assignmentRepository;
+        private readonly ITaskAssignmentRepository _taskAssignmentRepository;
         private readonly ITaskRepository _taskRepository;
         private readonly IFamilyMemberRepository _familyMemberRepository;
         private readonly ILogger<TaskAssignmentService> _logger;
 
+        private static readonly string[] AllowedSortFields =
+        {
+            "TaskName",
+            "FamilyMemberName",
+            "AssignedAt",
+            "DueDate",
+            "Status",
+            "CompletedAt"
+        };
+
         public TaskAssignmentService(
-            ITaskAssignmentRepository assignmentRepository,
+            ITaskAssignmentRepository taskAssignmentRepository,
             ITaskRepository taskRepository,
             IFamilyMemberRepository familyMemberRepository,
             ILogger<TaskAssignmentService> logger)
         {
-            _assignmentRepository = assignmentRepository;
+            _taskAssignmentRepository = taskAssignmentRepository;
             _taskRepository = taskRepository;
             _familyMemberRepository = familyMemberRepository;
             _logger = logger;
@@ -28,222 +38,220 @@ namespace HomeTask.HomeTask.Core.Services
         public async Task<IEnumerable<TaskAssignment>> GetAllAsync()
         {
             _logger.LogInformation(
-                "Iniciando consulta de todas as atribuições.");
+                "Iniciando busca de todas as atribuições.");
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta de todas as atribuições.");
+                _logger.LogInformation(
+                    "Entrando no repositório para buscar todas as atribuições.");
 
-                var assignments = (
-                    await _assignmentRepository.GetAllAsync()
-                ).ToList();
+                var assignments =
+                    await _taskAssignmentRepository.GetAllAsync();
 
                 _logger.LogInformation(
-                    "Saída do repositório: consulta concluída. Total de atribuições: {Total}",
-                    assignments.Count);
+                    "Saindo do repositório. Total de atribuições: {Count}.",
+                    assignments.Count());
 
                 return assignments;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar todas as atribuições.");
+                    ex,
+                    "Erro ao buscar todas as atribuições.");
 
                 throw;
             }
         }
 
-
-        public async Task<PagedResponse<TaskAssignmentPagedItem>>
-            GetPagedAsync(
-                int page,
-                int pageSize,
-                string sortBy,
-                string sortDirection,
-                string? filter)
+        public async Task<PagedResponse<TaskAssignmentPagedItem>> GetPagedAsync(
+            int page,
+            int pageSize,
+            string? search,
+            string? sortBy,
+            string? sortDirection)
         {
-            if (page < 1)
-            {
-                throw new ArgumentException(
-                    "A página precisa ser maior que zero.");
-            }
-
-            if (pageSize < 1 || pageSize > 100)
-            {
-                throw new ArgumentException(
-                    "O tamanho da página deve ser entre 1 e 100.");
-            }
-
-            var allowedSortFields = new[]
-            {
-        "TaskName",
-        "FamilyMemberName",
-        "AssignedAt",
-        "CompletedAt"
-    };
-
-            if (!allowedSortFields.Contains(
-                sortBy,
-                StringComparer.OrdinalIgnoreCase))
-            {
-                throw new ArgumentException(
-                    "Campo de ordenação inválido.");
-            }
-
-            if (!sortDirection.Equals(
-                "asc",
-                StringComparison.OrdinalIgnoreCase) &&
-                !sortDirection.Equals(
-                    "desc",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ArgumentException(
-                    "A ordenação deve ser 'asc' ou 'desc'.");
-            }
-
             _logger.LogInformation(
-                "Iniciando consulta paginada de atribuições. Página: {Page}, Tamanho: {PageSize}",
+                "Iniciando busca paginada de atribuições. Página: {Page}, Tamanho: {PageSize}.",
                 page,
                 pageSize);
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta paginada de atribuições.");
+                if (page < 1)
+                {
+                    throw new ArgumentException(
+                        "A página deve ser maior que zero.");
+                }
 
-                var (assignments, totalRecords) =
-                    await _assignmentRepository.GetPagedAsync(
-                        page,
-                        pageSize,
+                if (pageSize < 1 || pageSize > 100)
+                {
+                    throw new ArgumentException(
+                        "O tamanho da página deve estar entre 1 e 100.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(sortBy) &&
+                    !AllowedSortFields.Contains(
                         sortBy,
-                        sortDirection,
-                        filter);
+                        StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "Campo de ordenação inválido.");
+                }
 
-                var totalPages = (int)Math.Ceiling(
-                    (double)totalRecords / pageSize);
+                if (!string.IsNullOrWhiteSpace(sortDirection) &&
+                    !sortDirection.Equals(
+                        "asc",
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !sortDirection.Equals(
+                        "desc",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "A direção de ordenação deve ser 'asc' ou 'desc'.");
+                }
+
+                var normalizedSortBy = string.IsNullOrWhiteSpace(sortBy)
+                    ? "AssignedAt"
+                    : sortBy;
+
+                var normalizedSortDirection =
+                    string.IsNullOrWhiteSpace(sortDirection)
+                        ? "asc"
+                        : sortDirection;
 
                 _logger.LogInformation(
-                    "Consulta paginada de atribuições concluída. Página: {Page}, Total de registros: {TotalRecords}",
-                    page,
-                    totalRecords);
+                    "Entrando no repositório para buscar atribuições paginadas.");
+
+                var result =
+                    await _taskAssignmentRepository.GetPagedAsync(
+                        page,
+                        pageSize,
+                        normalizedSortBy,
+                        normalizedSortDirection,
+                        search);
+
+                var totalPages = (int)Math.Ceiling(
+                    (double)result.TotalRecords / pageSize);
+
+                _logger.LogInformation(
+                    "Saindo do repositório. Total de registros: {TotalRecords}.",
+                    result.TotalRecords);
 
                 return new PagedResponse<TaskAssignmentPagedItem>
                 {
                     Page = page,
                     PageSize = pageSize,
-                    TotalRecords = totalRecords,
+                    TotalRecords = result.TotalRecords,
                     TotalPages = totalPages,
-                    Data = assignments.ToList()
+                    Data = result.Data.ToList()
                 };
             }
-            catch (Exception exception)
+            catch (ArgumentException)
+            {
+                throw;
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar atribuições paginadas.");
+                    ex,
+                    "Erro ao buscar atribuições paginadas.");
 
                 throw;
             }
         }
 
-
         public async Task<IEnumerable<TaskAssignmentPagedItem>> GetAllForExportAsync(
-            string sortBy,
-            string sortDirection,
-            string? filter)
+            string? search,
+            string? sortBy,
+            string? sortDirection)
         {
-            var allowedSortFields = new[]
-            {
-        "TaskName",
-        "FamilyMemberName",
-        "AssignedAt",
-        "CompletedAt"
-    };
-
-            if (string.IsNullOrWhiteSpace(sortBy) ||
-                !allowedSortFields.Contains(
-                    sortBy,
-                    StringComparer.OrdinalIgnoreCase))
-            {
-                throw new ArgumentException(
-                    "Campo de ordenação inválido.");
-            }
-
-            if (string.IsNullOrWhiteSpace(sortDirection) ||
-                (!sortDirection.Equals(
-                    "asc",
-                    StringComparison.OrdinalIgnoreCase) &&
-                 !sortDirection.Equals(
-                    "desc",
-                    StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new ArgumentException(
-                    "A ordenação deve ser 'asc' ou 'desc'.");
-            }
-
             _logger.LogInformation(
-                "Iniciando consulta de atribuições para exportação. Ordenação: {SortBy}, Direção: {SortDirection}",
-                sortBy,
-                sortDirection);
+                "Iniciando busca de atribuições para exportação.");
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta completa de atribuições para exportação.");
-
-                var assignments = (
-                    await _assignmentRepository.GetAllForExportAsync(
+                if (!string.IsNullOrWhiteSpace(sortBy) &&
+                    !AllowedSortFields.Contains(
                         sortBy,
-                        sortDirection,
-                        filter)
-                ).ToList();
+                        StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "Campo de ordenação inválido.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(sortDirection) &&
+                    !sortDirection.Equals(
+                        "asc",
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !sortDirection.Equals(
+                        "desc",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        "A direção de ordenação deve ser 'asc' ou 'desc'.");
+                }
+
+                var normalizedSortBy = string.IsNullOrWhiteSpace(sortBy)
+                    ? "AssignedAt"
+                    : sortBy;
+
+                var normalizedSortDirection =
+                    string.IsNullOrWhiteSpace(sortDirection)
+                        ? "asc"
+                        : sortDirection;
 
                 _logger.LogInformation(
-                    "Consulta para exportação concluída. Total de atribuições: {Total}",
-                    assignments.Count);
+                    "Entrando no repositório para buscar atribuições para exportação.");
+
+                var assignments =
+                    await _taskAssignmentRepository.GetAllForExportAsync(
+                        normalizedSortBy,
+                        normalizedSortDirection,
+                        search);
+
+                _logger.LogInformation(
+                    "Saindo do repositório. Total de registros para exportação: {Count}.",
+                    assignments.Count());
 
                 return assignments;
             }
-            catch (Exception exception)
+            catch (ArgumentException)
+            {
+                throw;
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar atribuições para exportação.");
+                    ex,
+                    "Erro ao buscar atribuições para exportação.");
 
                 throw;
             }
         }
-
 
         public async Task<TaskAssignment?> GetByIdAsync(Guid id)
         {
             _logger.LogInformation(
-                "Iniciando consulta de atribuição. ID: {AssignmentId}",
+                "Iniciando busca de atribuição pelo ID: {Id}.",
                 id);
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta de atribuição {AssignmentId}.",
-                    id);
-
                 var assignment =
-                    await _assignmentRepository.GetByIdAsync(id);
+                    await _taskAssignmentRepository.GetByIdAsync(id);
 
                 _logger.LogInformation(
-                    "Saída do repositório: consulta concluída. ID: {AssignmentId}. Encontrada: {Found}",
-                    id,
-                    assignment != null);
+                    "Busca finalizada. Atribuição encontrada: {Found}.",
+                    assignment is not null);
 
                 return assignment;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar atribuição. ID: {AssignmentId}",
+                    ex,
+                    "Erro ao buscar atribuição {Id}.",
                     id);
 
                 throw;
@@ -251,59 +259,39 @@ namespace HomeTask.HomeTask.Core.Services
         }
 
         public async Task<IEnumerable<TaskAssignment>> GetByTaskIdAsync(
-            Guid taskListId)
+            Guid taskId)
         {
             _logger.LogInformation(
-                "Iniciando consulta de atribuições da tarefa {TaskId}.",
-                taskListId);
+                "Iniciando busca de atribuições pela tarefa {TaskId}.",
+                taskId);
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta da tarefa {TaskId}.",
-                    taskListId);
-
-                var task = await _taskRepository.GetByIdAsync(taskListId);
-
-                if (task == null)
+                if (taskId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Consulta não realizada: tarefa não encontrada. ID: {TaskId}",
-                        taskListId);
-
-                    throw new KeyNotFoundException(
-                        "Não foi encontrada uma tarefa com o identificador informado.");
+                    throw new ArgumentException(
+                        "O ID da tarefa é obrigatório.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: tarefa {TaskId} encontrada.",
-                    taskListId);
-
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta das atribuições da tarefa {TaskId}.",
-                    taskListId);
-
-                var assignments = (
-                    await _assignmentRepository.GetByTaskIdAsync(taskListId)
-                ).ToList();
+                var assignments =
+                    await _taskAssignmentRepository.GetByTaskIdAsync(taskId);
 
                 _logger.LogInformation(
-                    "Saída do repositório: consulta concluída para a tarefa {TaskId}. Total de atribuições: {Total}",
-                    taskListId,
-                    assignments.Count);
+                    "Busca finalizada. Total de atribuições: {Count}.",
+                    assignments.Count());
 
                 return assignments;
             }
-            catch (KeyNotFoundException)
+            catch (ArgumentException)
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar atribuições da tarefa {TaskId}.",
-                    taskListId);
+                    ex,
+                    "Erro ao buscar atribuições da tarefa {TaskId}.",
+                    taskId);
 
                 throw;
             }
@@ -313,158 +301,208 @@ namespace HomeTask.HomeTask.Core.Services
             Guid familyMemberId)
         {
             _logger.LogInformation(
-                "Iniciando consulta de atribuições do integrante {FamilyMemberId}.",
+                "Iniciando busca de atribuições pelo integrante {FamilyMemberId}.",
                 familyMemberId);
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta do integrante {FamilyMemberId}.",
-                    familyMemberId);
-
-                var familyMember =
-                    await _familyMemberRepository.GetByIdAsync(familyMemberId);
-
-                if (familyMember == null)
+                if (familyMemberId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Consulta não realizada: integrante não encontrado. ID: {FamilyMemberId}",
-                        familyMemberId);
-
-                    throw new KeyNotFoundException(
-                        "Não foi encontrado um integrante da família com o identificador informado.");
+                    throw new ArgumentException(
+                        "O ID do integrante é obrigatório.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: integrante {FamilyMemberId} encontrado.",
-                    familyMemberId);
-
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta das atribuições do integrante {FamilyMemberId}.",
-                    familyMemberId);
-
-                var assignments = (
-                    await _assignmentRepository.GetByFamilyMemberIdAsync(familyMemberId)
-                ).ToList();
+                var assignments =
+                    await _taskAssignmentRepository.GetByFamilyMemberIdAsync(
+                        familyMemberId);
 
                 _logger.LogInformation(
-                    "Saída do repositório: consulta concluída para o integrante {FamilyMemberId}. Total de atribuições: {Total}",
-                    familyMemberId,
-                    assignments.Count);
+                    "Busca finalizada. Total de atribuições: {Count}.",
+                    assignments.Count());
 
                 return assignments;
             }
-            catch (KeyNotFoundException)
+            catch (ArgumentException)
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro ao consultar atribuições do integrante {FamilyMemberId}.",
+                    ex,
+                    "Erro ao buscar atribuições do integrante {FamilyMemberId}.",
                     familyMemberId);
 
                 throw;
             }
         }
 
-        public async Task AddAsync(TaskAssignment assignment)
+        public async Task<TaskAssignment> AddAsync(
+            TaskAssignment assignment)
         {
             _logger.LogInformation(
-                "Iniciando cadastro de atribuição de tarefa.");
+                "Iniciando cadastro de nova atribuição.");
 
             try
             {
+                if (assignment is null)
+                {
+                    throw new ArgumentNullException(nameof(assignment));
+                }
+
                 if (assignment.TaskListId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Cadastro de atribuição não realizado: identificador da tarefa não informado.");
-
                     throw new ArgumentException(
-                        "O identificador da tarefa é obrigatório.");
+                        "A tarefa é obrigatória.");
                 }
 
                 if (assignment.FamilyMemberId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Cadastro de atribuição não realizado: identificador do integrante não informado.");
-
                     throw new ArgumentException(
-                        "O identificador do integrante da família é obrigatório.");
+                        "O integrante é obrigatório.");
                 }
 
-                _logger.LogDebug(
-                    "Entrando no repositório: validação da tarefa {TaskId}.",
-                    assignment.TaskListId);
-
-                var task =
-                    await _taskRepository.GetByIdAsync(assignment.TaskListId);
-
-                if (task == null)
+                if (assignment.DueDate == DateOnly.MinValue)
                 {
-                    _logger.LogWarning(
-                        "Cadastro não realizado: tarefa inexistente. ID: {TaskId}",
-                        assignment.TaskListId);
-
-                    throw new KeyNotFoundException(
-                        "A tarefa informada não existe. Verifique o TaskListId.");
+                    throw new ArgumentException(
+                        "A data de vencimento é obrigatória.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: tarefa {TaskId} encontrada.",
+                _logger.LogInformation(
+                    "Verificando tarefa {TaskId}.",
                     assignment.TaskListId);
 
-                _logger.LogDebug(
-                    "Entrando no repositório: validação do integrante {FamilyMemberId}.",
+                var task = await _taskRepository.GetByIdAsync(
+                    assignment.TaskListId);
+
+                if (task is null)
+                {
+                    throw new KeyNotFoundException(
+                        "Tarefa não encontrada.");
+                }
+
+                if (!task.IsActive)
+                {
+                    throw new InvalidOperationException(
+                        "Não é possível criar atribuições para uma tarefa inativa.");
+                }
+
+                _logger.LogInformation(
+                    "Verificando integrante {FamilyMemberId}.",
                     assignment.FamilyMemberId);
 
                 var familyMember =
                     await _familyMemberRepository.GetByIdAsync(
                         assignment.FamilyMemberId);
 
-                if (familyMember == null)
+                if (familyMember is null)
                 {
-                    _logger.LogWarning(
-                        "Cadastro não realizado: integrante inexistente. ID: {FamilyMemberId}",
-                        assignment.FamilyMemberId);
-
                     throw new KeyNotFoundException(
-                        "O integrante informado não existe. Verifique o FamilyMemberId.");
+                        "Integrante não encontrado.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: integrante {FamilyMemberId} encontrado.",
-                    assignment.FamilyMemberId);
+                assignment.Id = assignment.Id == Guid.Empty
+                    ? Guid.NewGuid()
+                    : assignment.Id;
 
-                _logger.LogDebug(
-                    "Entrando no repositório: cadastro da atribuição.");
-
-                await _assignmentRepository.AddAsync(assignment);
+                assignment.AssignedAt = DateTime.UtcNow;
+                assignment.Status = TaskState.Pending;
+                assignment.CompletedAt = null;
 
                 _logger.LogInformation(
-                    "Saída do repositório: atribuição cadastrada com sucesso. ID: {AssignmentId}. Tarefa: {TaskId}. Integrante: {FamilyMemberId}",
-                    assignment.Id,
-                    assignment.TaskListId,
-                    assignment.FamilyMemberId);
+                    "Entrando no repositório para cadastrar a atribuição.");
+
+                await _taskAssignmentRepository.AddAsync(assignment);
+
+                _logger.LogInformation(
+                    "Atribuição {AssignmentId} cadastrada com sucesso.",
+                    assignment.Id);
+
+                return assignment;
             }
-            catch (ArgumentException exception)
+            catch (Exception ex) when (
+                ex is ArgumentException ||
+                ex is KeyNotFoundException ||
+                ex is InvalidOperationException)
             {
                 _logger.LogWarning(
-                    exception,
-                    "Cadastro de atribuição não realizado devido a dados inválidos.");
+                    ex,
+                    "Cadastro de atribuição não realizado.");
 
                 throw;
             }
-            catch (KeyNotFoundException)
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Erro ao cadastrar atribuição.");
+
+                throw;
+            }
+        }
+
+        // Mantido para compatibilidade com chamadas existentes.
+        public async Task<bool> UpdateAsync(
+            Guid id,
+            Guid taskListId,
+            Guid familyMemberId,
+            bool markCompleted)
+        {
+            _logger.LogInformation(
+                "Iniciando atualização da atribuição {Id}.",
+                id);
+
+            try
+            {
+                if (id == Guid.Empty)
+                {
+                    throw new ArgumentException(
+                        "O ID da atribuição é obrigatório.");
+                }
+
+                var assignment =
+                    await _taskAssignmentRepository.GetByIdAsync(id);
+
+                if (assignment is null)
+                {
+                    return false;
+                }
+
+                assignment.TaskListId = taskListId;
+                assignment.FamilyMemberId = familyMemberId;
+
+                if (markCompleted)
+                {
+                    assignment.Status = TaskState.Completed;
+                    assignment.CompletedAt ??= DateTime.UtcNow;
+                }
+                else
+                {
+                    assignment.Status = TaskState.Pending;
+                    assignment.CompletedAt = null;
+                }
+
+                await UpdateAsync(assignment);
+
+                _logger.LogInformation(
+                    "Atribuição {Id} atualizada com sucesso.",
+                    id);
+
+                return true;
+            }
+            catch (Exception ex) when (
+                ex is ArgumentException ||
+                ex is KeyNotFoundException ||
+                ex is InvalidOperationException)
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro inesperado ao cadastrar atribuição de tarefa.");
+                    ex,
+                    "Erro ao atualizar atribuição {Id}.",
+                    id);
 
                 throw;
             }
@@ -473,154 +511,175 @@ namespace HomeTask.HomeTask.Core.Services
         public async Task UpdateAsync(TaskAssignment assignment)
         {
             _logger.LogInformation(
-                "Iniciando atualização de atribuição. ID: {AssignmentId}",
-                assignment.Id);
+                "Iniciando atualização da atribuição {Id}.",
+                assignment?.Id);
 
             try
             {
+                if (assignment is null)
+                {
+                    throw new ArgumentNullException(nameof(assignment));
+                }
+
+                if (assignment.Id == Guid.Empty)
+                {
+                    throw new ArgumentException(
+                        "O ID da atribuição é obrigatório.");
+                }
+
                 if (assignment.TaskListId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Atualização não realizada: identificador da tarefa não informado.");
-
                     throw new ArgumentException(
-                        "O identificador da tarefa é obrigatório.");
+                        "A tarefa é obrigatória.");
                 }
 
                 if (assignment.FamilyMemberId == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Atualização não realizada: identificador do integrante não informado.");
-
                     throw new ArgumentException(
-                        "O identificador do integrante da família é obrigatório.");
+                        "O integrante é obrigatório.");
                 }
 
-                _logger.LogDebug(
-                    "Entrando no repositório: validação da tarefa {TaskId}.",
-                    assignment.TaskListId);
-
-                var task =
-                    await _taskRepository.GetByIdAsync(assignment.TaskListId);
-
-                if (task == null)
+                if (assignment.DueDate == DateOnly.MinValue)
                 {
-                    _logger.LogWarning(
-                        "Atualização não realizada: tarefa inexistente. ID: {TaskId}",
-                        assignment.TaskListId);
-
-                    throw new KeyNotFoundException(
-                        "A tarefa informada não existe. Verifique o TaskListId.");
+                    throw new ArgumentException(
+                        "A data de vencimento é obrigatória.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: tarefa {TaskId} encontrada.",
+                if (!Enum.IsDefined(typeof(TaskState), assignment.Status))
+                {
+                    throw new ArgumentException(
+                        "Status da atribuição inválido.");
+                }
+
+                var existingAssignment =
+                    await _taskAssignmentRepository.GetByIdAsync(
+                        assignment.Id);
+
+                if (existingAssignment is null)
+                {
+                    throw new KeyNotFoundException(
+                        "Atribuição não encontrada.");
+                }
+
+                var task = await _taskRepository.GetByIdAsync(
                     assignment.TaskListId);
 
-                _logger.LogDebug(
-                    "Entrando no repositório: validação do integrante {FamilyMemberId}.",
-                    assignment.FamilyMemberId);
+                if (task is null)
+                {
+                    throw new KeyNotFoundException(
+                        "Tarefa não encontrada.");
+                }
+
+                if (existingAssignment.TaskListId != assignment.TaskListId &&
+                    !task.IsActive)
+                {
+                    throw new InvalidOperationException(
+                        "Não é possível vincular uma atribuição a uma tarefa inativa.");
+                }
 
                 var familyMember =
                     await _familyMemberRepository.GetByIdAsync(
                         assignment.FamilyMemberId);
 
-                if (familyMember == null)
+                if (familyMember is null)
                 {
-                    _logger.LogWarning(
-                        "Atualização não realizada: integrante inexistente. ID: {FamilyMemberId}",
-                        assignment.FamilyMemberId);
-
                     throw new KeyNotFoundException(
-                        "O integrante informado não existe. Verifique o FamilyMemberId.");
+                        "Integrante não encontrado.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: integrante {FamilyMemberId} encontrado.",
-                    assignment.FamilyMemberId);
+                // A data original da atribuição não pode ser alterada.
+                assignment.AssignedAt = existingAssignment.AssignedAt;
 
-                _logger.LogDebug(
-                    "Entrando no repositório: atualização da atribuição {AssignmentId}.",
-                    assignment.Id);
-
-                await _assignmentRepository.UpdateAsync(assignment);
+                // CompletedAt é controlado pelo servidor.
+                if (assignment.Status == TaskState.Completed)
+                {
+                    assignment.CompletedAt =
+                        existingAssignment.CompletedAt ?? DateTime.UtcNow;
+                }
+                else
+                {
+                    assignment.CompletedAt = null;
+                }
 
                 _logger.LogInformation(
-                    "Saída do repositório: atribuição atualizada com sucesso. ID: {AssignmentId}",
+                    "Entrando no repositório para atualizar atribuição {Id}.",
+                    assignment.Id);
+
+                await _taskAssignmentRepository.UpdateAsync(assignment);
+
+                _logger.LogInformation(
+                    "Atribuição {Id} atualizada com sucesso.",
                     assignment.Id);
             }
-            catch (ArgumentException exception)
+            catch (Exception ex) when (
+                ex is ArgumentException ||
+                ex is KeyNotFoundException ||
+                ex is InvalidOperationException)
             {
                 _logger.LogWarning(
-                    exception,
-                    "Atualização de atribuição não realizada devido a dados inválidos. ID: {AssignmentId}",
-                    assignment.Id);
+                    ex,
+                    "Atualização da atribuição não realizada.");
 
                 throw;
             }
-            catch (KeyNotFoundException)
-            {
-                throw;
-            }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro inesperado ao atualizar atribuição. ID: {AssignmentId}",
-                    assignment.Id);
+                    ex,
+                    "Erro ao atualizar atribuição {Id}.",
+                    assignment?.Id);
 
                 throw;
             }
         }
 
-        public async Task DeleteAsync(Guid id)
+        public async Task<bool> DeleteAsync(Guid id)
         {
             _logger.LogInformation(
-                "Iniciando exclusão de atribuição. ID: {AssignmentId}",
+                "Iniciando exclusão da atribuição {Id}.",
                 id);
 
             try
             {
-                _logger.LogDebug(
-                    "Entrando no repositório: consulta da atribuição antes da exclusão. ID: {AssignmentId}",
-                    id);
-
-                var assignment =
-                    await _assignmentRepository.GetByIdAsync(id);
-
-                if (assignment == null)
+                if (id == Guid.Empty)
                 {
-                    _logger.LogWarning(
-                        "Exclusão não realizada: atribuição não encontrada. ID: {AssignmentId}",
-                        id);
-
-                    throw new KeyNotFoundException(
-                        "Atribuição não encontrada.");
+                    throw new ArgumentException(
+                        "O ID da atribuição é obrigatório.");
                 }
 
-                _logger.LogDebug(
-                    "Saída do repositório: atribuição {AssignmentId} encontrada.",
-                    id);
+                var assignment =
+                    await _taskAssignmentRepository.GetByIdAsync(id);
 
-                _logger.LogDebug(
-                    "Entrando no repositório: exclusão da atribuição {AssignmentId}.",
-                    id);
+                if (assignment is null)
+                {
+                    _logger.LogWarning(
+                        "Atribuição {Id} não encontrada para exclusão.",
+                        id);
 
-                await _assignmentRepository.DeleteAsync(id);
+                    return false;
+                }
 
                 _logger.LogInformation(
-                    "Saída do repositório: atribuição excluída com sucesso. ID: {AssignmentId}",
+                    "Entrando no repositório para excluir atribuição {Id}.",
                     id);
+
+                await _taskAssignmentRepository.DeleteAsync(id);
+
+                _logger.LogInformation(
+                    "Atribuição {Id} excluída com sucesso.",
+                    id);
+
+                return true;
             }
-            catch (KeyNotFoundException)
+            catch (ArgumentException)
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    exception,
-                    "Erro inesperado ao excluir atribuição. ID: {AssignmentId}",
+                    ex,
+                    "Erro ao excluir atribuição {Id}.",
                     id);
 
                 throw;
