@@ -1,4 +1,5 @@
 using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Infra.Repositories;
 
 namespace HomeTask.Tests.Infra;
@@ -12,6 +13,8 @@ public class TaskAssignmentRepositoryBranchTests
     [InlineData("FamilyMemberName", "desc", "Alpha")]
     [InlineData("AssignedAt", "asc", "Zulu")]
     [InlineData("AssignedAt", "desc", "Alpha")]
+    [InlineData("DueDate", "asc", "Zulu")]
+    [InlineData("DueDate", "desc", "Alpha")]
     [InlineData("CompletedAt", "asc", "Zulu")]
     [InlineData("CompletedAt", "desc", "Alpha")]
     public async Task GetPagedAsync_SortsEverySupportedFieldInBothDirections(
@@ -28,7 +31,28 @@ public class TaskAssignmentRepositoryBranchTests
         var first = Assert.Single(result.Data);
         Assert.Equal(3, result.TotalRecords);
         Assert.Equal(records[expectedFirstTask].Task.NameTask, first.TaskName);
-        Assert.Equal(records[expectedFirstTask].Task.DueDate, first.TaskDueDate);
+        Assert.Equal(records[expectedFirstTask].Assignment.DueDate, first.DueDate);
+        Assert.Equal(records[expectedFirstTask].Assignment.Status, first.Status);
+    }
+
+    [Fact]
+    public async Task GetPagedAsyncAndExport_SortByStatusInBothDirections()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new TaskAssignmentRepository(database.Context);
+        await AddAssignmentsAsync(database.Context);
+
+        var ascendingPage = await repository.GetPagedAsync(1, 10, "Status", "asc", null);
+        var descendingPage = await repository.GetPagedAsync(1, 10, "Status", "desc", null);
+        var ascendingExport = await repository.GetAllForExportAsync("Status", "asc", null);
+        var descendingExport = await repository.GetAllForExportAsync("Status", "desc", null);
+        var ascendingStatuses = new[] { TaskState.Pending, TaskState.Completed, TaskState.Completed };
+        var descendingStatuses = ascendingStatuses.Reverse();
+
+        Assert.Equal(ascendingStatuses, ascendingPage.Data.Select(item => item.Status));
+        Assert.Equal(descendingStatuses, descendingPage.Data.Select(item => item.Status));
+        Assert.Equal(ascendingStatuses, ascendingExport.Select(item => item.Status));
+        Assert.Equal(descendingStatuses, descendingExport.Select(item => item.Status));
     }
 
     [Fact]
@@ -46,19 +70,19 @@ public class TaskAssignmentRepositoryBranchTests
 
         var taskNameMatch = Assert.Single(byTaskName);
         Assert.Equal("Alpha", taskNameMatch.TaskName);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), taskNameMatch.TaskDueDate);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), taskNameMatch.DueDate);
         var familyMemberMatch = Assert.Single(byFamilyMemberName);
         Assert.Equal("Alpha", familyMemberMatch.TaskName);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), familyMemberMatch.TaskDueDate);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(3), familyMemberMatch.DueDate);
         Assert.Equal(new[] { "Alpha", "Beta", "Zulu" }, all.Select(item => item.TaskName));
         Assert.Equal(
-            new DateOnly?[]
+            new DateOnly[]
             {
                 DateOnly.FromDateTime(DateTime.Today).AddDays(3),
                 DateOnly.FromDateTime(DateTime.Today).AddDays(2),
                 DateOnly.FromDateTime(DateTime.Today).AddDays(1)
             },
-            all.Select(item => item.TaskDueDate));
+            all.Select(item => item.DueDate));
         Assert.Equal(3, whitespaceFilter.Count());
         Assert.Empty(noMatches);
     }
@@ -70,6 +94,8 @@ public class TaskAssignmentRepositoryBranchTests
     [InlineData("FamilyMemberName", "desc", "Alpha")]
     [InlineData("AssignedAt", "asc", "Zulu")]
     [InlineData("AssignedAt", "desc", "Alpha")]
+    [InlineData("DueDate", "asc", "Zulu")]
+    [InlineData("DueDate", "desc", "Alpha")]
     [InlineData("CompletedAt", "asc", "Zulu")]
     [InlineData("CompletedAt", "desc", "Alpha")]
     [InlineData("Unsupported", "desc", "Alpha")]
@@ -120,9 +146,13 @@ public class TaskAssignmentRepositoryBranchTests
         Assert.Empty(await repository.GetByTaskIdAsync(Guid.NewGuid()));
         Assert.Empty(await repository.GetByFamilyMemberIdAsync(Guid.NewGuid()));
 
-        await repository.UpdateAsync(new TaskAssignment(existing.TaskListId, existing.FamilyMemberId)
+        await repository.UpdateAsync(new TaskAssignment(
+            existing.TaskListId,
+            existing.FamilyMemberId,
+            existing.DueDate)
         {
             Id = missingId,
+            Status = TaskState.Completed,
             CompletedAt = DateTime.UtcNow
         });
         await repository.DeleteAsync(missingId);
@@ -139,9 +169,9 @@ public class TaskAssignmentRepositoryBranchTests
     {
         var tasks = new[]
         {
-            new TaskList("Alpha", null, DateOnly.FromDateTime(DateTime.Today).AddDays(3)),
-            new TaskList("Beta", null, DateOnly.FromDateTime(DateTime.Today).AddDays(2)),
-            new TaskList("Zulu", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1))
+            new TaskList("Alpha", null),
+            new TaskList("Beta", null),
+            new TaskList("Zulu", null)
         };
         var members = new[]
         {
@@ -155,17 +185,19 @@ public class TaskAssignmentRepositoryBranchTests
 
         var assignments = new Dictionary<string, (TaskList, FamilyMember, TaskAssignment)>
         {
-            ["Alpha"] = (tasks[0], members[0], new TaskAssignment(tasks[0].Id, members[0].Id)
+            ["Alpha"] = (tasks[0], members[0], new TaskAssignment(tasks[0].Id, members[0].Id, DateOnly.FromDateTime(DateTime.Today).AddDays(3))
             {
                 AssignedAt = new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc),
+                Status = TaskState.Completed,
                 CompletedAt = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc)
             }),
-            ["Beta"] = (tasks[1], members[1], new TaskAssignment(tasks[1].Id, members[1].Id)
+            ["Beta"] = (tasks[1], members[1], new TaskAssignment(tasks[1].Id, members[1].Id, DateOnly.FromDateTime(DateTime.Today).AddDays(2))
             {
                 AssignedAt = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+                Status = TaskState.Completed,
                 CompletedAt = new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc)
             }),
-            ["Zulu"] = (tasks[2], members[2], new TaskAssignment(tasks[2].Id, members[2].Id)
+            ["Zulu"] = (tasks[2], members[2], new TaskAssignment(tasks[2].Id, members[2].Id, DateOnly.FromDateTime(DateTime.Today).AddDays(1))
             {
                 AssignedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc)
             })

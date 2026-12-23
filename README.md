@@ -1,474 +1,521 @@
 # HomeTask
 
-Aplicação web para organização de tarefas domésticas e familiares. O projeto reúne uma API REST desenvolvida em ASP.NET Core e uma interface web em ASP.NET Core MVC, permitindo cadastrar integrantes da família, organizar listas de tarefas, realizar atribuições, acompanhar prazos e visualizar informações em um dashboard.
+Aplicação web para gerenciamento de tarefas domésticas, permitindo cadastrar integrantes da família, organizar tarefas, atribuí-las às pessoas responsáveis e acompanhar sua execução por meio de um dashboard.
 
-A aplicação utiliza PostgreSQL como banco de dados nos ambientes de desenvolvimento e produção. O SQLite é utilizado exclusivamente nos testes automatizados.
+O projeto foi desenvolvido com **ASP.NET Core MVC, ASP.NET Core Web API, Entity Framework Core e PostgreSQL**, utilizando uma arquitetura em camadas para separar as responsabilidades da aplicação.
 
-## Tecnologias
+---
 
-| Tecnologia | Utilização |
+## Tecnologias utilizadas
+
+| Tecnologia | Finalidade |
 |---|---|
-| C# | Linguagem principal |
+| C# | Linguagem de programação |
 | .NET 10 | Plataforma de desenvolvimento |
-| ASP.NET Core Web API | Construção da API REST |
-| ASP.NET Core MVC | Desenvolvimento da interface web |
-| Entity Framework Core 10 | Mapeamento objeto-relacional (ORM) |
-| PostgreSQL 16 | Banco de dados para desenvolvimento e produção |
-| Npgsql | Provider do Entity Framework Core para PostgreSQL |
-| SQLite | Banco de dados isolado para testes automatizados |
+| ASP.NET Core MVC | Interface web |
+| ASP.NET Core Web API | Endpoints REST |
+| Razor Views | Renderização das páginas |
+| Bootstrap | Layout responsivo e componentes visuais |
+| CSS | Estilização personalizada |
+| Entity Framework Core 10 | Mapeamento objeto-relacional |
+| PostgreSQL 16 | Banco de dados de desenvolvimento e produção |
+| Npgsql | Provedor PostgreSQL para EF Core |
+| SQLite | Banco utilizado nos testes automatizados |
 | Swagger / OpenAPI | Documentação e testes dos endpoints |
 | xUnit | Testes automatizados |
-| Coverlet | Coleta de cobertura de código |
-| Git e GitHub | Versionamento e colaboração |
+| Coverlet | Análise de cobertura de testes |
+| Git / GitHub | Controle de versão |
+
+---
 
 ## Arquitetura do projeto
 
-O HomeTask utiliza uma arquitetura em camadas, separando as responsabilidades da aplicação para facilitar a manutenção, os testes e a evolução do sistema.
+O HomeTask utiliza uma arquitetura em camadas, separando a interface, as regras de negócio e o acesso aos dados.
 
-### Estrutura da solução
+A aplicação **HomeTask.Front é o projeto de inicialização e o host principal**. A interface MVC e os endpoints da API são executados dentro da mesma aplicação, sem a necessidade de iniciar dois processos separados.
 
-```text
-HomeTask/
-│
-├── HomeTask.Api/
-│   ├── Controllers/
-│   ├── Middlewares/
-│   ├── Properties/
-│   ├── Program.cs
-│   └── appsettings.json
-│
-├── HomeTask.Core/
-│   ├── Domain/
-│   │   └── Entities/
-│   ├── Enums/
-│   ├── Interfaces/
-│   ├── Models/
-│   └── Services/
-│
-├── HomeTask.Infra/
-│   ├── Data/
-│   │   ├── Migrations/
-│   │   ├── MigraPostgreSQL/
-│   │   └── Repositories/
-│   └── ...
-│
-├── HomeTask.PostgreSqlMigrations/
-│   └── Migrations/
-│
-├── HomeTask.Front/
-│   ├── Controllers/
-│   ├── Models/
-│   ├── Services/
-│   ├── Views/
-│   ├── wwwroot/
-│   └── Program.cs
-│
-├── HomeTask.Tests/
-│   ├── Api/
-│   ├── Core/
-│   ├── Infra/
-│   ├── TestDoubles/
-│   └── ...
-│
-├── HomeTask.slnx
-└── README.md
-```
-
-### Responsabilidades das camadas
-
-- **HomeTask.Api:** disponibiliza os endpoints REST, recebe as requisições HTTP, realiza a comunicação com os serviços e contém o middleware de logging.
-- **HomeTask.Core:** concentra as entidades de domínio, interfaces, modelos, enums e regras de negócio.
-- **HomeTask.Infra:** implementa a persistência de dados, o acesso ao banco e os repositórios utilizando Entity Framework Core.
-- **HomeTask.PostgreSqlMigrations:** mantém as migrations específicas do PostgreSQL, separadas das migrations do SQLite.
-- **HomeTask.Front:** disponibiliza a interface web em ASP.NET Core MVC e consome a API por meio de serviços HTTP.
-- **HomeTask.Tests:** reúne os testes automatizados das camadas da aplicação, utilizando xUnit e banco SQLite isolado.
-
-### Diagrama da arquitetura
+### Fluxo da aplicação
 
 ```mermaid
-flowchart TB
-    User[Usuário]
-    Front[HomeTask.Front<br/>ASP.NET Core MVC]
-    Api[HomeTask.Api<br/>Controllers e Middleware]
-    Core[HomeTask.Core<br/>Entidades e Serviços]
-    Infra[HomeTask.Infra<br/>Repositories e EF Core]
-    PG[(PostgreSQL<br/>Development e Production)]
-    SQLite[(SQLite<br/>Testes)]
-    Tests[HomeTask.Tests<br/>xUnit e Coverlet]
-    Migrations[HomeTask.PostgreSqlMigrations]
+flowchart TD
+    U[Usuário] --> F[HomeTask.Front - Host principal]
 
-    User --> Front
-    Front <-->|HTTP / JSON| Api
-    Api --> Core
-    Core --> Infra
-    Infra --> PG
-    Tests -.-> Api
-    Tests -.-> Core
-    Tests -.-> Infra
-    Tests -.-> SQLite
-    Migrations --> PG
+    F --> MVC[Controllers MVC]
+    F --> API[Controllers da API]
+
+    MVC --> FS[Serviços do Front]
+    FS --> CS[Serviços do Core]
+
+    API --> CS
+
+    CS --> RI[Interfaces dos Repositórios]
+    RI --> IR[HomeTask.Infra]
+
+    IR --> DB[Entity Framework Core]
+    DB --> PG[(PostgreSQL)]
+
+    F --> SW[Swagger / OpenAPI]
 ```
+
+Os serviços do Front funcionam como adaptadores entre os Controllers MVC e os serviços do Core. Eles não precisam realizar chamadas HTTP para uma segunda aplicação: as operações são executadas diretamente na mesma aplicação.
+
+Os Controllers da API também utilizam os serviços do Core, mantendo as regras de negócio centralizadas.
+
+### Projetos da solução
+
+| Projeto | Responsabilidade |
+|---|---|
+| `HomeTask.Core` | Entidades, enums, interfaces, modelos e regras de negócio |
+| `HomeTask.Infra` | Contexto do Entity Framework, repositórios e persistência |
+| `HomeTask.PostgreSqlMigrations` | Migrations específicas do PostgreSQL |
+| `HomeTask.Api` | Controllers REST, middleware e extensões de configuração da API |
+| `HomeTask.Front` | Aplicação MVC, interface web e host principal |
+| `HomeTask.Tests` | Testes automatizados da solução |
+
+---
+
+## Organização das camadas
+
+### HomeTask.Core
+
+Contém o núcleo da aplicação, sem depender diretamente da interface ou do banco de dados.
+
+Responsabilidades:
+
+- Definição das entidades do domínio.
+- Definição dos enums e estados das tarefas.
+- Interfaces dos repositórios.
+- Modelos de requisição e resposta.
+- Serviços com as regras de negócio.
+- Validações e operações relacionadas aos integrantes, tarefas e atribuições.
+
+### HomeTask.Infra
+
+Responsável pela implementação do acesso aos dados.
+
+Responsabilidades:
+
+- `HomeTaskDbContext`, responsável pelo mapeamento das entidades.
+- Implementação dos repositórios.
+- Configurações do Entity Framework Core.
+- Persistência e consultas ao banco de dados.
+- Configuração dos provedores de banco de dados.
+
+Os serviços do Core dependem das interfaces dos repositórios. A camada de infraestrutura implementa essas interfaces.
+
+### HomeTask.Api
+
+Contém os recursos relacionados à API REST.
+
+Responsabilidades:
+
+- Controllers dos recursos da aplicação.
+- Recebimento e processamento das requisições HTTP.
+- Retorno dos códigos de status e respostas HTTP.
+- Integração com os serviços do Core.
+- Middleware de logging.
+- Extensões de configuração e integração com o host principal.
+
+Os endpoints da API são disponibilizados pelo host principal, iniciado pelo projeto `HomeTask.Front`.
+
+### HomeTask.Front
+
+É a aplicação principal e responsável pela interface web.
+
+Responsabilidades:
+
+- Controllers MVC.
+- Models e ViewModels.
+- Serviços que conectam as operações da interface aos serviços do Core.
+- Views Razor.
+- Layout e navegação.
+- Integração com Bootstrap.
+- CSS e JavaScript personalizados.
+
+### HomeTask.PostgreSqlMigrations
+
+Projeto separado para manter as migrations específicas do PostgreSQL.
+
+Essa separação permite manter as configurações e o histórico de migrações do PostgreSQL organizados, sem misturá-los com as configurações utilizadas pelo SQLite nos testes.
+
+### HomeTask.Tests
+
+Contém os testes automatizados da solução, cobrindo regras de negócio, Controllers, repositórios, persistência, configurações e cenários de integração.
+
+---
+
+## Modelo de domínio
+
+O sistema possui três entidades principais:
+
+### FamilyMember
+
+Representa um integrante da família.
+
+Principais informações:
+
+- Nome.
+- E-mail, opcional.
+- WhatsApp, opcional.
+- Identificador.
+
+O sistema realiza validações para evitar cadastros duplicados de nome, e-mail ou WhatsApp.
+
+O número de WhatsApp é normalizado para armazenar somente os dígitos, respeitando o formato esperado.
+
+### TaskList
+
+Representa o cadastro de uma tarefa reutilizável.
+
+Principais informações:
+
+- Nome da tarefa.
+- Descrição.
+- Data de criação.
+- Indicador de atividade.
+
+Uma tarefa cadastrada pode ser utilizada em várias atribuições.
+
+O cadastro da tarefa não determina o prazo nem o status de sua execução.
+
+### TaskAssignment
+
+Representa uma atribuição concreta de uma tarefa a um integrante da família.
+
+Principais informações:
+
+- Tarefa relacionada (`TaskListId`).
+- Integrante responsável (`FamilyMemberId`).
+- Data da atribuição (`AssignedAt`).
+- Prazo (`DueDate`).
+- Status (`Status`).
+- Data de conclusão (`CompletedAt`).
+
+O prazo e o status pertencem à atribuição, permitindo que uma mesma tarefa seja atribuída a pessoas diferentes, com prazos e situações independentes.
+
+### Relacionamentos
+
+```mermaid
+erDiagram
+    FamilyMember ||--o{ TaskAssignment : recebe
+    TaskList ||--o{ TaskAssignment : possui
+
+    FamilyMember {
+        int Id
+        string Name
+        string Email
+        string Whatsapp
+    }
+
+    TaskList {
+        int Id
+        string NameTask
+        string Description
+        datetime CreatedAt
+        bool IsActive
+    }
+
+    TaskAssignment {
+        int Id
+        int TaskListId
+        int FamilyMemberId
+        datetime AssignedAt
+        date DueDate
+        int Status
+        datetime CompletedAt
+    }
+```
+
+---
 
 ## Funcionalidades
 
-### Gestão de integrantes da família
+### Integrantes da família
 
 - Cadastro de integrantes.
-- Consulta de integrantes cadastrados.
-- Atualização de informações.
-- Exclusão ou desativação conforme as regras da aplicação.
-- Validação de dados.
-- Controle de informações de contato, incluindo telefone/WhatsApp.
-- Verificação de duplicidade de dados quando aplicável.
+- Edição de dados.
+- Consulta dos integrantes cadastrados.
+- Exclusão de integrantes, respeitando os relacionamentos existentes.
+- Validação de nomes, e-mails e números de WhatsApp duplicados.
 
-### Gestão de tarefas
+### Cadastro de tarefas
 
-- Cadastro de tarefas.
-- Consulta de tarefas.
-- Atualização de informações.
-- Controle de prazo e status.
-- Organização das tarefas em listas.
-- Consulta e acompanhamento das tarefas cadastradas.
+- Cadastro de tarefas reutilizáveis.
+- Edição de nome e descrição.
+- Ativação e desativação de tarefas.
+- Consulta de tarefas cadastradas.
+- Paginação, filtros e ordenação.
 
-### Atribuição de tarefas
+### Atribuições de tarefas
 
-- Associação de tarefas aos integrantes da família.
-- Consulta das atribuições.
-- Acompanhamento de tarefas atribuídas.
-- Registro de conclusão e data correspondente.
-- Validação da existência de tarefas e integrantes relacionados.
+- Atribuição de uma tarefa a um integrante.
+- Definição de prazo individual.
+- Acompanhamento do status de execução.
+- Conclusão e reabertura de atribuições.
+- Cancelamento de atribuições.
+- Consulta das atribuições cadastradas.
+
+Os status disponíveis são:
+
+| Status | Descrição |
+|---|---|
+| Pending | Tarefa pendente |
+| InProgress | Tarefa em andamento |
+| Completed | Tarefa concluída |
+| Canceled | Tarefa cancelada |
 
 ### Dashboard
 
-A interface disponibiliza um dashboard para facilitar o acompanhamento das informações da aplicação, apresentando dados relacionados às tarefas e à organização familiar.
+O dashboard apresenta uma visão geral da organização das tarefas.
 
-### Paginação, filtros, pesquisa e ordenação
+Indicadores:
 
-As consultas paginadas permitem trabalhar com conjuntos maiores de registros, oferecendo recursos de:
+- Total de tarefas.
+- Tarefas concluídas.
+- Tarefas pendentes.
+- Tarefas em andamento.
+- Tarefas canceladas.
+- Total de integrantes.
 
-- Paginação de resultados.
-- Controle da quantidade de registros por página.
-- Pesquisa por critérios disponíveis.
-- Filtragem de informações.
-- Ordenação dos resultados.
-- Retorno de metadados de paginação.
+Também apresenta informações percentuais e agrupamentos para facilitar o acompanhamento da distribuição das tarefas.
 
-### Integração com WhatsApp
+### WhatsApp Click-to-Chat
 
-A aplicação disponibiliza integração por meio do recurso WhatsApp Click to Chat, permitindo iniciar uma conversa com o contato associado ao integrante da família.
+Na tela de atribuições, existe a opção de iniciar uma conversa pelo WhatsApp com o integrante responsável.
 
-A funcionalidade utiliza o mecanismo de abertura de conversa do WhatsApp, sem depender de n8n ou de uma integração com API oficial do WhatsApp Business.
+A funcionalidade utiliza o link `wa.me`, com uma mensagem previamente preenchida.
 
-## Backend e API REST
+Não existe integração com a API oficial do WhatsApp nem dependência de serviços externos de automação, como n8n.
 
-A API foi desenvolvida com ASP.NET Core Web API e organiza as operações por meio de controllers, serviços e repositórios.
+A opção fica indisponível quando o integrante não possui número de WhatsApp cadastrado.
 
-Os controllers recebem as requisições HTTP, os serviços executam as regras de negócio e os repositórios realizam o acesso aos dados.
+---
 
-### Principais recursos
+## Interface web
 
-| Recurso | Rota base | Responsabilidade |
-|---|---|---|
-| Integrantes | `/api/FamilyMember` | Gerenciamento dos integrantes da família |
-| Listas de tarefas | `/api/TaskList` | Gerenciamento das tarefas |
-| Atribuições | `/api/TaskAssignment` | Associação de tarefas aos integrantes |
+A interface foi desenvolvida utilizando ASP.NET Core MVC e Razor Views.
 
-### Endpoints
+A organização segue a separação de responsabilidades do MVC:
 
-#### FamilyMember
+- **Controllers:** recebem as ações realizadas pelo usuário e coordenam as operações.
+- **Models / ViewModels:** transportam e organizam os dados apresentados nas páginas.
+- **Views:** renderizam as telas utilizando Razor.
 
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/api/FamilyMember` | Consulta os integrantes |
-| GET | `/api/FamilyMember/paged` | Consulta paginada dos integrantes |
-| GET | `/api/FamilyMember/{id}` | Consulta um integrante pelo identificador |
-| POST | `/api/FamilyMember` | Cadastra um integrante |
-| PUT | `/api/FamilyMember/{id}` | Atualiza um integrante |
-| DELETE | `/api/FamilyMember/{id}` | Remove um integrante |
+O Bootstrap é utilizado para estruturar os componentes visuais e facilitar a responsividade.
 
-#### TaskList
+Também foi desenvolvido um conjunto de estilos próprios, utilizando classes com o prefixo `ht-`, para personalizar a identidade visual do HomeTask.
 
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/api/TaskList` | Consulta as tarefas |
-| GET | `/api/TaskList/paged` | Consulta paginada das tarefas |
-| GET | `/api/TaskList/{id}` | Consulta uma tarefa pelo identificador |
-| POST | `/api/TaskList` | Cadastra uma tarefa |
-| PUT | `/api/TaskList/{id}` | Atualiza uma tarefa |
-| DELETE | `/api/TaskList/{id}` | Remove uma tarefa |
-| PATCH | `/api/TaskList/{id}/status` | Atualiza o status da tarefa |
+Os arquivos estáticos, como CSS e JavaScript, ficam organizados em `wwwroot`.
 
-#### TaskAssignment
+---
 
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/api/TaskAssignment` | Consulta as atribuições |
-| GET | `/api/TaskAssignment/paged` | Consulta paginada das atribuições |
-| GET | `/api/TaskAssignment/{id}` | Consulta uma atribuição pelo identificador |
-| GET | `/api/TaskAssignment/task/{taskId}` | Consulta atribuições de uma tarefa |
-| GET | `/api/TaskAssignment/member/{familyMemberId}` | Consulta atribuições de um integrante |
-| POST | `/api/TaskAssignment` | Cria uma atribuição |
-| PUT | `/api/TaskAssignment/{id}` | Atualiza uma atribuição |
-| DELETE | `/api/TaskAssignment/{id}` | Remove uma atribuição |
+## API REST
 
-### Códigos HTTP
+A aplicação disponibiliza endpoints REST para os principais recursos do sistema.
 
-A API utiliza os códigos HTTP de acordo com o resultado das operações:
+Os Controllers da API recebem as requisições HTTP e encaminham as operações aos serviços do Core.
 
-| Código | Significado | Utilização |
-|---|---|---|
-| 200 | OK | Consulta ou atualização realizada com sucesso |
-| 201 | Created | Registro criado com sucesso |
-| 204 | No Content | Operação concluída sem conteúdo de retorno |
-| 400 | Bad Request | Dados inválidos ou requisição incorreta |
-| 404 | Not Found | Registro não encontrado |
-| 500 | Internal Server Error | Erro interno inesperado |
+| Recurso | Operações |
+|---|---|
+| FamilyMember | Cadastro, consulta, atualização e exclusão de integrantes |
+| TaskList | Cadastro, consulta, atualização e exclusão de tarefas |
+| TaskAssignment | Cadastro, consulta, atualização e exclusão de atribuições |
 
-Os controllers documentam os possíveis retornos utilizando atributos como `ProducesResponseType`, informando os tipos de resposta e os respectivos códigos HTTP.
+A documentação dos endpoints pode ser consultada pelo Swagger, disponibilizado pelo mesmo host da aplicação.
 
-### Documentação Swagger
+### Tratamento de respostas HTTP
 
-A documentação da API é disponibilizada pelo Swagger durante a execução em ambiente de desenvolvimento:
+A API utiliza códigos HTTP para representar os resultados das operações.
 
-`http://localhost:5000/swagger`
+| Código | Significado |
+|---|---|
+| 200 | Operação realizada com sucesso |
+| 201 | Recurso criado |
+| 204 | Operação concluída sem conteúdo de resposta |
+| 400 | Requisição inválida |
+| 404 | Recurso não encontrado |
+| 409 | Conflito com o estado atual dos dados |
+| 500 | Erro interno do servidor |
 
-O Swagger permite visualizar os endpoints, os parâmetros, os modelos de entrada e saída e realizar requisições para validar o comportamento da API.
+Exemplo de conflito: uma tarefa que possui atribuições não pode ser excluída antes da remoção dessas atribuições.
 
-## Frontend
+As respostas de erro utilizam ProblemDetails quando aplicável, permitindo apresentar informações estruturadas sobre o problema ocorrido.
 
-O frontend foi desenvolvido utilizando ASP.NET Core MVC e realiza a comunicação com o backend por meio de requisições HTTP.
+---
 
-### Organização
+## Banco de dados e persistência
 
-- **Controllers:** recebem as requisições da interface e coordenam as operações.
-- **Models:** representam os dados utilizados nas telas.
-- **Services:** encapsulam a comunicação HTTP com a API.
-- **Views:** disponibilizam as páginas e os componentes da interface.
-- **wwwroot:** concentra os arquivos estáticos, como CSS, JavaScript e imagens.
+O projeto utiliza Entity Framework Core para realizar o mapeamento entre as entidades C# e as tabelas do banco de dados.
 
-A URL da API é configurada por meio da propriedade `ApiSettings:BaseUrl`, permitindo separar a configuração local da configuração de produção.
+### Provedores por ambiente
 
-## Persistência de dados
+| Ambiente | Banco de dados |
+|---|---|
+| Testing | SQLite |
+| Development | PostgreSQL local |
+| Production | PostgreSQL configurado para produção |
 
-A aplicação utiliza Entity Framework Core para o mapeamento das entidades e o gerenciamento da persistência.
+O SQLite é utilizado exclusivamente nos testes automatizados. Os ambientes de desenvolvimento e produção utilizam PostgreSQL.
 
-O provider utilizado depende do ambiente de execução.
+### PostgreSQL local
 
-| Ambiente | Banco de dados | Connection string |
-|---|---|---|
-| Testing | SQLite | Configuração isolada dos testes |
-| Development | PostgreSQL local | `ConnectionStrings:PostgreSqlLocal` |
-| Production | PostgreSQL hospedado na MonsterASP.NET | `ConnectionStrings:PostgreSqlProduction` |
+O banco de desenvolvimento é executado em um container Docker gerenciado pelo Rancher Desktop.
 
-### PostgreSQL
+Configuração utilizada:
 
-O PostgreSQL é utilizado como banco principal nos ambientes de desenvolvimento e produção.
+| Propriedade | Valor |
+|---|---|
+| Container | `hometask-postgres` |
+| Porta externa | `5436` |
+| Porta interna | `5432` |
+| Banco de dados | `hometask` |
+| Usuário | `hometask_user` |
+| Volume | `hometask-postgres-data` |
 
-No ambiente local, o banco é executado em um container próprio no Rancher Desktop, utilizando PostgreSQL 16.
+O volume mantém os dados persistidos mesmo quando o container é reiniciado.
 
-A aplicação utiliza o provider Npgsql para Entity Framework Core.
+### Connection Strings
 
-O banco local utiliza:
+As connection strings são configuradas por ambiente.
 
-- Database: `hometask`
-- Usuário: `hometask_user`
-- Porta externa: `5436`
-- Porta interna do PostgreSQL: `5432`
+No desenvolvimento local, são utilizadas as chaves:
 
-A senha é armazenada fora do repositório, por meio de User Secrets.
+- `ConnectionStrings:PostgreSqlLocal`
+- `ConnectionStrings:PostgreSqlProduction`
 
-Na produção, a aplicação utiliza uma connection string específica para o PostgreSQL hospedado na MonsterASP.NET. A configuração deve ser fornecida por um mecanismo seguro de configuração, sem inserir credenciais no código ou no repositório.
+Os valores locais devem ser armazenados com .NET User Secrets, evitando que credenciais sejam incluídas no repositório.
 
-### SQLite
+Em produção, a connection string deve ser fornecida por variável de ambiente ou pelo mecanismo de configuração seguro da hospedagem.
 
-O SQLite permanece disponível exclusivamente para os testes automatizados.
+Não armazenar senhas ou connection strings com credenciais no Git.
 
-Cada cenário de teste utiliza uma base isolada, evitando dependência do banco PostgreSQL local ou de produção.
+---
 
-O banco SQLite original e seus backups são preservados separadamente. Não existe migração automática dos registros do SQLite para o PostgreSQL.
+## Migrations
 
-### Migrations
+As migrations são utilizadas para versionar a estrutura do banco de dados.
 
-As migrations são separadas por provider para evitar incompatibilidades entre SQLite e PostgreSQL.
+O projeto mantém separadas as migrations utilizadas para SQLite e PostgreSQL.
 
-- **SQLite:** migrations mantidas em `HomeTask.Infra/Data/Migrations`.
-- **PostgreSQL:** migrations mantidas no projeto `HomeTask.PostgreSqlMigrations`.
+- `HomeTask.Infra`: migrations e configurações relacionadas ao SQLite.
+- `HomeTask.PostgreSqlMigrations`: migrations específicas do PostgreSQL.
 
-A API não executa migrations automaticamente durante sua inicialização. A aplicação do esquema é realizada manualmente e de forma controlada.
+As migrations são aplicadas manualmente por meio do Entity Framework Core. A aplicação não executa automaticamente `Database.MigrateAsync()` ao iniciar.
 
-#### Criar uma migration para PostgreSQL
-
-No ambiente Development, com a connection string `PostgreSqlLocal` configurada:
-
-```bash
-dotnet ef migrations add NomeDaMigration \
-  --project HomeTask.PostgreSqlMigrations/HomeTask.PostgreSqlMigrations.csproj \
-  --startup-project HomeTask.Api/HomeTask.Api.csproj \
-  --context HomeTaskDbContext
-```
-
-#### Aplicar migrations no PostgreSQL local
+Exemplo para atualizar o banco PostgreSQL local:
 
 ```bash
 ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
   --project HomeTask.PostgreSqlMigrations/HomeTask.PostgreSqlMigrations.csproj \
-  --startup-project HomeTask.Api/HomeTask.Api.csproj \
-  --context HomeTaskDbContext
+  --startup-project HomeTask.Api/HomeTask.Api.csproj
 ```
 
-#### Criar uma migration para SQLite
+A execução deve utilizar a connection string de desenvolvimento configurada nos User Secrets.
 
-As migrations do SQLite devem ser criadas utilizando o projeto `HomeTask.Infra` e sua configuração específica:
+Antes de aplicar migrations em produção, é necessário revisar as alterações e garantir que exista um procedimento adequado de backup.
 
-```bash
-dotnet ef migrations add NomeDaMigration \
-  --project HomeTask.Infra/HomeTask.Infra.csproj \
-  --startup-project HomeTask.Api/HomeTask.Api.csproj \
-  --context HomeTaskDbContext \
-  --output-dir Data/Migrations
-```
+---
 
-As migrations de um provider não devem ser aplicadas no outro.
+## Logging e monitoramento
 
-### Configuração de segredos
+O projeto utiliza `ILogger` para registrar informações relevantes durante a execução.
 
-No ambiente Development, as credenciais do PostgreSQL são armazenadas com .NET User Secrets.
+Foi implementado o `RequestLoggingMiddleware`, responsável por acompanhar o ciclo de vida das requisições HTTP.
 
-Exemplo de configuração:
+O middleware registra informações como:
 
-```bash
-dotnet user-secrets set "ConnectionStrings:PostgreSqlLocal" \
-  "Host=localhost;Port=5436;Database=hometask;Username=hometask_user;Password=SUA_SENHA;SSL Mode=Disable" \
-  --project HomeTask.Api/HomeTask.Api.csproj
-```
+- Data e horário da requisição.
+- Método HTTP.
+- Caminho solicitado.
+- Código de status da resposta.
+- Duração do processamento.
+- TraceId da requisição.
 
-Substitua `SUA_SENHA` localmente pela senha configurada no PostgreSQL. Não compartilhe nem versione esse valor.
+Os horários são registrados no formato:
 
-A connection string de produção deve ser configurada diretamente no ambiente de hospedagem, utilizando configuração segura.
+`yyyy-MM-dd HH:mm:ss.fff`
+
+O logging facilita a identificação de erros, o acompanhamento das requisições e a análise do comportamento da aplicação.
+
+---
 
 ## Como executar localmente
 
 ### Pré-requisitos
 
 - .NET SDK 10.
-- Visual Studio 2022 ou superior com suporte ao .NET 10.
+- Visual Studio ou VS Code.
 - Rancher Desktop.
-- Docker CLI disponível pelo Rancher Desktop.
-- PostgreSQL 16 para desenvolvimento local.
+- PostgreSQL executado localmente pelo container configurado.
+- .NET EF Core Tools.
+- Git.
 
-### 1. Iniciar o banco PostgreSQL
+### 1. Iniciar o banco de dados
 
-Abra o Rancher Desktop e confirme que o container `hometask-postgres` está em execução e saudável.
+Abra o Rancher Desktop e aguarde a inicialização.
 
-Para verificar:
+Verifique se o container `hometask-postgres` está em execução.
 
-```bash
-docker ps
-```
+Não é necessário recriar o container se ele já estiver configurado e utilizando o volume persistente existente.
 
-O container utilizado pelo HomeTask é independente dos containers dos demais projetos.
+### 2. Configurar os User Secrets
 
-### 2. Configurar a connection string
+Configure a connection string local utilizando a chave:
 
-Caso ainda não esteja configurada, utilize .NET User Secrets para armazenar `ConnectionStrings:PostgreSqlLocal`, conforme a seção de configuração de segredos.
+`ConnectionStrings:PostgreSqlLocal`
+
+O valor deve apontar para o PostgreSQL local, utilizando a porta externa `5436`.
+
+Não inclua credenciais diretamente no `appsettings.json`.
 
 ### 3. Aplicar as migrations
 
-Antes de iniciar a API pela primeira vez, aplique manualmente as migrations do PostgreSQL:
+Caso o banco ainda não esteja atualizado, execute o comando de atualização das migrations PostgreSQL apresentado na seção anterior.
 
-```bash
-ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
-  --project HomeTask.PostgreSqlMigrations/HomeTask.PostgreSqlMigrations.csproj \
-  --startup-project HomeTask.Api/HomeTask.Api.csproj \
-  --context HomeTaskDbContext
+### 4. Iniciar a aplicação
+
+Abra a solução `HomeTask.slnx` no Visual Studio.
+
+Defina **HomeTask.Front** como projeto de inicialização.
+
+Execute a aplicação com F5.
+
+O Front será iniciado como host principal, disponibilizando também os endpoints da API.
+
+**Não é necessário iniciar o HomeTask.Api como uma segunda instância.**
+
+### 5. Acessar a aplicação e o Swagger
+
+Utilize a URL apresentada pelo perfil de inicialização do `HomeTask.Front`.
+
+Para acessar o Swagger, utilize o mesmo endereço da aplicação, acrescentando `/swagger`.
+
+Exemplo:
+
+```text
+https://localhost:<porta>/swagger
 ```
 
-### 4. Executar a aplicação pelo Visual Studio
+A porta efetiva é a configurada no perfil de inicialização utilizado.
 
-1. Abra o Rancher Desktop e confirme que o PostgreSQL está saudável.
-2. Abra a solução `HomeTask.slnx` no Visual Studio.
-3. Selecione `HomeTask.Front` como projeto de inicialização.
-4. Pressione `F5` para iniciar o frontend.
-5. Com o frontend em execução, clique com o botão direito no projeto `HomeTask.Api`.
-6. Selecione **Depurar → Iniciar Nova Instância**.
-7. A API será iniciada separadamente e disponibilizará o Swagger.
-
-### URLs locais
-
-| Aplicação | Endereço |
-|---|---|
-| Frontend HTTPS | `https://localhost:7028` |
-| Frontend HTTP | `http://localhost:5095` |
-| API | `http://localhost:5000` |
-| Swagger | `http://localhost:5000/swagger` |
-
-O frontend utiliza `ApiSettings:BaseUrl` para localizar a API. No ambiente local, essa configuração aponta para `http://localhost:5000/`.
-
-### Executar pelo terminal
-
-Também é possível executar os projetos separadamente.
-
-API:
-
-```bash
-ASPNETCORE_ENVIRONMENT=Development dotnet run \
-  --project HomeTask.Api/HomeTask.Api.csproj \
-  --no-launch-profile
-```
-
-Frontend, em outro terminal:
-
-```bash
-dotnet run --project HomeTask.Front/HomeTask.Front.csproj
-```
-
-## Logging e observabilidade
-
-O projeto possui logging implementado para facilitar o acompanhamento da execução e a identificação de problemas.
-
-### Middleware de requisições
-
-O `RequestLoggingMiddleware` registra informações das requisições HTTP, incluindo:
-
-- Método HTTP.
-- Caminho acessado.
-- Código de status da resposta.
-- Duração da requisição.
-- TraceId para rastreabilidade.
-- Data e horário do registro.
-
-### Logs nas camadas
-
-Os serviços utilizam `ILogger` para registrar informações relevantes durante a execução das regras de negócio e operações.
-
-Os registros contemplam eventos de execução, validações, resultados, advertências e erros, conforme o contexto de cada operação.
-
-### Níveis de log
-
-| Nível | Finalidade |
-|---|---|
-| Debug | Detalhes úteis para investigação durante o desenvolvimento |
-| Information | Eventos relevantes e operações realizadas |
-| Warning | Situações inesperadas ou condições que exigem atenção |
-| Error | Falhas e exceções durante a execução |
-
-A configuração dos níveis de logging é realizada nos arquivos de configuração de cada ambiente.
-
-O objetivo é proporcionar rastreabilidade das requisições e facilitar a análise de falhas sem expor senhas, tokens ou outros dados sensíveis.
+---
 
 ## Testes automatizados
 
-O projeto possui um conjunto de testes automatizados implementado com xUnit.
+A solução utiliza xUnit para validar o comportamento das principais camadas.
 
-Os testes abrangem as principais camadas da aplicação:
+Os testes abrangem:
 
-- **API:** controllers, respostas HTTP, validações e middleware.
-- **Core:** serviços e regras de negócio.
-- **Infra:** repositórios e persistência.
-- **Banco de dados:** cenários com SQLite isolado.
-- **Inicialização:** validações relacionadas à configuração dos ambientes.
+- Serviços e regras de negócio.
+- Controllers da API.
+- Controllers e serviços do Front.
+- Repositórios.
+- Persistência e integração com SQLite.
+- Configurações do DbContext.
+- Migrations e estrutura do modelo PostgreSQL.
+- Cenários de validação e tratamento de erros.
 
-Os testes utilizam doubles e bancos isolados quando necessário, evitando dependência de uma instância real do PostgreSQL.
+O banco SQLite é utilizado para os testes, permitindo executar os cenários sem depender do PostgreSQL local.
 
 ### Executar os testes
 
@@ -483,67 +530,77 @@ dotnet test HomeTask.slnx
 ```bash
 dotnet test HomeTask.slnx \
   --collect:"XPlat Code Coverage" \
-  --results-directory TestResults/FinalValidation
+  --results-directory TestResults/Coverage
 ```
 
-Os resultados de cobertura são gerados em formato Cobertura XML dentro do diretório `TestResults`.
+Os relatórios de cobertura são gerados dentro da pasta `TestResults/Coverage`.
 
-### Resultado da última validação
+### Última validação registrada
 
-Validação executada em **17/12/2026**:
+Na última execução completa informada:
 
-| Indicador | Resultado |
+- **294 testes aprovados**
+- **0 testes com falha**
+- **0 testes ignorados**
+
+Na análise consolidada de cobertura, incluindo o projeto Front, foram apresentados os seguintes resultados:
+
+| Indicador | Cobertura |
 |---|---:|
-| Testes executados | 249 |
-| Testes aprovados | 249 |
-| Testes com falha | 0 |
-| Testes ignorados | 0 |
-| Cobertura de linhas | 97,97% |
-| Cobertura de branches | 93,85% |
+| Linhas | 74,33% |
+| Branches | 29,45% |
 
-Detalhamento da cobertura:
+A cobertura individual das camadas de API, Core, Infra e PostgreSqlMigrations ficou acima de 90% em linhas e branches.
 
-- Linhas cobertas: 2.808 de 2.866.
-- Branches cobertos: 229 de 244.
+A cobertura global é menor porque a interface MVC ainda possui uma quantidade menor de testes automatizados. A ampliação dos testes do Front pode ser realizada em uma etapa posterior.
 
-Os resultados superam a meta estabelecida de 90% de cobertura de linhas e branches.
+Os números de cobertura são referências da última execução registrada e podem mudar conforme novos testes e alterações no código.
 
-## Build e validação da solução
+---
 
-Para validar a compilação de todos os projetos:
+## Build
+
+Para compilar toda a solução:
 
 ```bash
 dotnet build HomeTask.slnx
 ```
 
-A última validação da solução foi concluída com sucesso, contemplando os seis projetos:
+Para executar os testes:
 
-- HomeTask.Core
-- HomeTask.Infra
-- HomeTask.Front
-- HomeTask.PostgreSqlMigrations
-- HomeTask.Api
-- HomeTask.Tests
+```bash
+dotnet test HomeTask.slnx
+```
+
+Recomenda-se executar o build e os testes antes de realizar commits ou publicar alterações.
+
+---
 
 ## Segurança e boas práticas
 
-- Credenciais armazenadas fora do código-fonte.
-- Uso de .NET User Secrets no ambiente local.
-- Configurações específicas por ambiente.
-- Separação entre banco de desenvolvimento, produção e testes.
-- Migrations separadas por provider.
-- Não execução automática de migrations durante a inicialização da API.
-- Validação de dados nas operações.
-- Tratamento de exceções e respostas HTTP apropriadas.
-- Logging para rastreabilidade e diagnóstico.
-- Arquivos de banco, backups, segredos e certificados excluídos do versionamento por meio do `.gitignore`.
+- Connection strings e credenciais não devem ser versionadas.
+- Utilizar User Secrets no desenvolvimento local.
+- Utilizar variáveis de ambiente ou configurações seguras em produção.
+- Validar dados recebidos pela API.
+- Centralizar as regras de negócio nos serviços do Core.
+- Utilizar interfaces para desacoplar as regras de negócio da infraestrutura.
+- Preservar os relacionamentos entre as entidades.
+- Revisar migrations antes de aplicá-las em produção.
 
-## Próximas evoluções
+---
 
-O projeto pode evoluir continuamente com melhorias de interface, experiência do usuário, segurança, monitoramento, novas funcionalidades e aprimoramentos de desempenho.
+## Possíveis evoluções
 
-Consulte as issues e o planejamento do repositório para acompanhar as próximas melhorias.
+- Ampliar a cobertura de testes do Front.
+- Melhorar os recursos de acompanhamento e visualização do dashboard.
+- Evoluir os recursos de notificação.
+- Aprimorar a experiência da interface em dispositivos móveis.
+- Evoluir o processo de publicação e hospedagem da aplicação.
 
-## Autora
+---
 
-Projeto desenvolvido como parte da evolução prática em desenvolvimento de software, com foco em C#, .NET, arquitetura em camadas, APIs REST, persistência de dados, testes automatizados e boas práticas de engenharia de software.
+## Autor e repositório
+
+Projeto desenvolvido para gerenciamento de tarefas domésticas, com foco em organização, separação de responsabilidades, boas práticas de desenvolvimento e testes automatizados.
+
+**GitHub:** https://github.com/Amandabrei/HomeTask

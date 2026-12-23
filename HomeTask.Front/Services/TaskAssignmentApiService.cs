@@ -1,4 +1,7 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
+using HomeTask.Core.Domain.Entities;
+using HomeTask.Core.Models.Responses;
+using HomeTask.Core.Services;
 using HomeTask.Front.Models;
 using HomeTask.Front.Models.TaskAssignments;
 
@@ -6,17 +9,19 @@ namespace HomeTask.Front.Services;
 
 public class TaskAssignmentApiService
 {
-    private readonly HttpClient _httpClient;
+    private readonly TaskAssignmentService _assignmentService;
 
-    public TaskAssignmentApiService(IHttpClientFactory httpClientFactory)
+    public TaskAssignmentApiService(
+        TaskAssignmentService assignmentService)
     {
-        _httpClient = httpClientFactory.CreateClient("HomeTaskApi");
+        _assignmentService = assignmentService;
     }
 
     public async Task<List<TaskAssignmentResponseModel>> GetAllAsync()
     {
-        return await _httpClient.GetFromJsonAsync<List<TaskAssignmentResponseModel>>(
-            "api/TaskAssignment") ?? [];
+        var assignments = await _assignmentService.GetAllAsync();
+
+        return assignments.Select(MapToResponse).ToList();
     }
 
     public async Task<PagedResponseModel<TaskAssignmentResponseModel>> GetPagedAsync(
@@ -26,20 +31,28 @@ public class TaskAssignmentApiService
         string sortDirection,
         string? filter)
     {
-        var url = $"api/TaskAssignment/paged" +
-                  $"?page={page}" +
-                  $"&pageSize={pageSize}" +
-                  $"&sortBy={Uri.EscapeDataString(sortBy)}" +
-                  $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
-
-        if (!string.IsNullOrWhiteSpace(filter))
+        try
         {
-            url += $"&filter={Uri.EscapeDataString(filter)}";
-        }
+            var result = await _assignmentService.GetPagedAsync(
+                page,
+                pageSize,
+                filter,
+                sortBy,
+                sortDirection);
 
-        return await _httpClient.GetFromJsonAsync<
-            PagedResponseModel<TaskAssignmentResponseModel>>(url)
-            ?? new PagedResponseModel<TaskAssignmentResponseModel>();
+            return new PagedResponseModel<TaskAssignmentResponseModel>
+            {
+                Page = result.Page,
+                PageSize = result.PageSize,
+                TotalRecords = result.TotalRecords,
+                TotalPages = result.TotalPages,
+                Data = result.Data.Select(MapToResponse).ToList()
+            };
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
     public async Task<List<TaskAssignmentResponseModel>> GetAllForExportAsync(
@@ -47,62 +60,164 @@ public class TaskAssignmentApiService
         string sortDirection,
         string? filter)
     {
-        var url = $"api/TaskAssignment/export" +
-                  $"?sortBy={Uri.EscapeDataString(sortBy)}" +
-                  $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
-
-        if (!string.IsNullOrWhiteSpace(filter))
+        try
         {
-            url += $"&filter={Uri.EscapeDataString(filter)}";
-        }
+            var assignments = await _assignmentService.GetAllForExportAsync(
+                filter,
+                sortBy,
+                sortDirection);
 
-        return await _httpClient.GetFromJsonAsync<
-            List<TaskAssignmentResponseModel>>(url) ?? [];
+            return assignments.Select(MapToResponse).ToList();
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
     public async Task<TaskAssignmentResponseModel?> GetByIdAsync(Guid id)
     {
-        return await _httpClient.GetFromJsonAsync<TaskAssignmentResponseModel>(
-            $"api/TaskAssignment/{id}");
+        var assignment = await _assignmentService.GetByIdAsync(id);
+
+        return assignment == null ? null : MapToResponse(assignment);
     }
 
-    public async Task<List<TaskAssignmentResponseModel>> GetByTaskIdAsync(Guid taskId)
+    public async Task<List<TaskAssignmentResponseModel>> GetByTaskIdAsync(
+        Guid taskId)
     {
-        return await _httpClient.GetFromJsonAsync<List<TaskAssignmentResponseModel>>(
-            $"api/TaskAssignment/task/{taskId}") ?? [];
+        try
+        {
+            var assignments =
+                await _assignmentService.GetByTaskIdAsync(taskId);
+
+            return assignments.Select(MapToResponse).ToList();
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
     }
 
     public async Task<List<TaskAssignmentResponseModel>> GetByFamilyMemberIdAsync(
         Guid familyMemberId)
     {
-        return await _httpClient.GetFromJsonAsync<List<TaskAssignmentResponseModel>>(
-            $"api/TaskAssignment/member/{familyMemberId}") ?? [];
+        try
+        {
+            var assignments =
+                await _assignmentService.GetByFamilyMemberIdAsync(
+                    familyMemberId);
+
+            return assignments.Select(MapToResponse).ToList();
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
     }
 
     public async Task<TaskAssignmentResponseModel?> CreateAsync(
         TaskAssignmentCreateModel model)
     {
-        var response = await _httpClient.PostAsJsonAsync(
-            "api/TaskAssignment", model);
+        if (!model.DueDate.HasValue)
+        {
+            throw new ArgumentException(
+                "A data de vencimento é obrigatória.");
+        }
 
-        response.EnsureSuccessStatusCode();
+        var assignment = new TaskAssignment(
+            model.TaskListId,
+            model.FamilyMemberId,
+            model.DueDate.Value);
 
-        return await response.Content.ReadFromJsonAsync<TaskAssignmentResponseModel>();
+        try
+        {
+            await _assignmentService.AddAsync(assignment);
+
+            return MapToResponse(assignment);
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
     }
 
-    public async Task UpdateAsync(Guid id, TaskAssignmentUpdateModel model)
+    public async Task UpdateAsync(
+        Guid id,
+        TaskAssignmentUpdateModel model)
     {
-        var response = await _httpClient.PutAsJsonAsync(
-            $"api/TaskAssignment/{id}", model);
+        try
+        {
+            var assignment = await _assignmentService.GetByIdAsync(id);
 
-        response.EnsureSuccessStatusCode();
+            if (assignment == null)
+            {
+                throw new ApiProblemException(HttpStatusCode.NotFound);
+            }
+
+            assignment.TaskListId = model.TaskListId;
+            assignment.FamilyMemberId = model.FamilyMemberId;
+            assignment.DueDate = model.DueDate;
+            assignment.Status = model.Status;
+
+            await _assignmentService.UpdateAsync(assignment);
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
     }
 
     public async Task DeleteAsync(Guid id)
     {
-        var response = await _httpClient.DeleteAsync(
-            $"api/TaskAssignment/{id}");
+        try
+        {
+            await _assignmentService.DeleteAsync(id);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
+    }
 
-        response.EnsureSuccessStatusCode();
+    private static TaskAssignmentResponseModel MapToResponse(
+        TaskAssignment assignment)
+    {
+        return new TaskAssignmentResponseModel
+        {
+            Id = assignment.Id,
+            TaskListId = assignment.TaskListId,
+            FamilyMemberId = assignment.FamilyMemberId,
+            AssignedAt = assignment.AssignedAt,
+            DueDate = assignment.DueDate,
+            Status = assignment.Status,
+            CompletedAt = assignment.CompletedAt
+        };
+    }
+
+    private static TaskAssignmentResponseModel MapToResponse(
+        TaskAssignmentPagedItem assignment)
+    {
+        return new TaskAssignmentResponseModel
+        {
+            Id = assignment.Id,
+            TaskListId = assignment.TaskListId,
+            FamilyMemberId = assignment.FamilyMemberId,
+            AssignedAt = assignment.AssignedAt,
+            DueDate = assignment.DueDate,
+            Status = assignment.Status,
+            CompletedAt = assignment.CompletedAt,
+            TaskName = assignment.TaskName,
+            TaskDescription = assignment.TaskDescription,
+            FamilyMemberName = assignment.FamilyMemberName,
+            FamilyMemberWhatsapp = assignment.FamilyMemberWhatsapp
+        };
     }
 }

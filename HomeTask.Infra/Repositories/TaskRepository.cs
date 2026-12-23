@@ -16,9 +16,10 @@ namespace HomeTask.HomeTask.Infra.Repositories
 
         public async Task<IEnumerable<TaskList>> GetAllAsync()
         {
-            return await _context.Tasks.ToListAsync();
+            return await _context.Tasks
+                .AsNoTracking()
+                .ToListAsync();
         }
-
 
         public async Task<(IEnumerable<TaskList> Data, int TotalRecords)>
             GetPagedAsync(
@@ -28,50 +29,47 @@ namespace HomeTask.HomeTask.Infra.Repositories
                 string sortDirection,
                 string? filter)
         {
-            var query = _context.Tasks.AsNoTracking();
+            IQueryable<TaskList> query = _context.Tasks.AsNoTracking();
 
             if (!string.IsNullOrWhiteSpace(filter))
             {
+                var search = $"%{filter.Trim()}%";
+
                 query = query.Where(task =>
-                    EF.Functions.Like(task.NameTask, $"%{filter.Trim()}%"));
+                    EF.Functions.Like(task.NameTask, search));
             }
-
-            var descending = sortDirection.Equals(
-                "desc",
-                StringComparison.OrdinalIgnoreCase);
-
-            query = sortBy.ToLowerInvariant() switch
-            {
-                "nametask" => descending
-                    ? query.OrderByDescending(task => task.NameTask)
-                    : query.OrderBy(task => task.NameTask),
-
-                "description" => descending
-                    ? query.OrderByDescending(task => task.Description)
-                    : query.OrderBy(task => task.Description),
-
-                "createdat" => descending
-                    ? query.OrderByDescending(task => task.CreatedAt)
-                    : query.OrderBy(task => task.CreatedAt),
-
-                "duedate" => descending
-                    ? query.OrderByDescending(task => task.DueDate)
-                    : query.OrderBy(task => task.DueDate),
-
-                "status" => descending
-                    ? query.OrderByDescending(task => task.Status)
-                    : query.OrderBy(task => task.Status),
-
-                "isactive" => descending
-                    ? query.OrderByDescending(task => task.IsActive)
-                    : query.OrderBy(task => task.IsActive),
-
-                _ => query.OrderBy(task => task.NameTask)
-            };
 
             var totalRecords = await query.CountAsync();
 
-            var data = await query
+            var descending = string.Equals(
+                sortDirection,
+                "desc",
+                StringComparison.OrdinalIgnoreCase);
+
+            IOrderedQueryable<TaskList> orderedQuery =
+                (sortBy ?? string.Empty).ToLowerInvariant() switch
+                {
+                    "nametask" => descending
+                        ? query.OrderByDescending(task => task.NameTask)
+                        : query.OrderBy(task => task.NameTask),
+
+                    "description" => descending
+                        ? query.OrderByDescending(task => task.Description)
+                        : query.OrderBy(task => task.Description),
+
+                    "createdat" => descending
+                        ? query.OrderByDescending(task => task.CreatedAt)
+                        : query.OrderBy(task => task.CreatedAt),
+
+                    "isactive" => descending
+                        ? query.OrderByDescending(task => task.IsActive)
+                        : query.OrderBy(task => task.IsActive),
+
+                    _ => query.OrderBy(task => task.NameTask)
+                };
+
+            var data = await orderedQuery
+                .ThenBy(task => task.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
@@ -96,16 +94,22 @@ namespace HomeTask.HomeTask.Infra.Repositories
             var existingTask = await _context.Tasks
                 .FirstOrDefaultAsync(x => x.Id == task.Id);
 
-            if (existingTask != null)
+            if (existingTask is null)
             {
-                existingTask.NameTask = task.NameTask;
-                existingTask.Description = task.Description;
-                existingTask.DueDate = task.DueDate;
-                existingTask.Status = task.Status;
-                existingTask.IsActive = task.IsActive;
-
-                await _context.SaveChangesAsync();
+                return;
             }
+
+            existingTask.NameTask = task.NameTask;
+            existingTask.Description = task.Description;
+            existingTask.IsActive = task.IsActive;
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<bool> HasAssignmentsAsync(Guid taskId)
+        {
+            return await _context.TaskAssignments
+                .AnyAsync(assignment => assignment.TaskListId == taskId);
         }
 
         public async Task DeleteAsync(Guid id)
@@ -113,7 +117,7 @@ namespace HomeTask.HomeTask.Infra.Repositories
             var task = await _context.Tasks
                 .FirstOrDefaultAsync(x => x.Id == id);
 
-            if (task != null)
+            if (task is not null)
             {
                 _context.Tasks.Remove(task);
                 await _context.SaveChangesAsync();

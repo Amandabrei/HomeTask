@@ -1,7 +1,6 @@
 using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Api.DTOs.Requests;
-using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.AspNetCore.Mvc;
@@ -22,31 +21,40 @@ public class TaskListControllerTests
         var result = await CreateController().Create(new TaskListCreateRequest
         {
             NameTask = "Lavar louça",
-            Description = "Após o jantar",
-            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1)
+            Description = "Após o jantar"
         });
 
         var created = Assert.IsType<CreatedAtActionResult>(result);
         var response = Assert.IsType<global::HomeTask.HomeTask.Api.DTOs.Responses.TaskListResponse>(created.Value);
         Assert.Equal("Lavar louça", response.NameTask);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(1), response.DueDate);
-        Assert.Equal(TaskState.Pending, response.Status);
+        Assert.Equal("Após o jantar", response.Description);
+        Assert.Equal(DateTimeKind.Utc, response.CreatedAt.Kind);
+        Assert.True(response.IsActive);
         Assert.Single(_repository.Tasks);
     }
 
     [Fact]
-    public async Task UpdateStatus_InvalidStatus_ReturnsBadRequest()
+    public async Task Create_EmptyName_ReturnsBadRequest()
     {
-        var result = await CreateController().UpdateStatus(Guid.NewGuid(), new UpdateTaskStatusRequest { Status = (TaskState)42 });
+        var result = await CreateController().Create(new TaskListCreateRequest
+        {
+            NameTask = " ",
+            Description = "Após o jantar"
+        });
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(result);
         Assert.Equal(400, Assert.IsType<ProblemDetails>(badRequest.Value).Status);
+        Assert.Empty(_repository.Tasks);
     }
 
     [Fact]
-    public async Task UpdateStatus_MissingTask_ReturnsNotFound()
+    public async Task Update_MissingTask_ReturnsNotFound()
     {
-        var result = await CreateController().UpdateStatus(Guid.NewGuid(), new UpdateTaskStatusRequest { Status = TaskState.Completed });
+        var result = await CreateController().Update(Guid.NewGuid(), new TaskListUpdateRequest
+        {
+            NameTask = "Lavar louça",
+            Description = "Após o jantar"
+        });
 
         var notFound = Assert.IsType<NotFoundObjectResult>(result);
         Assert.Equal(404, Assert.IsType<ProblemDetails>(notFound.Value).Status);

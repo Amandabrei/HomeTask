@@ -1,7 +1,8 @@
 using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Api.DTOs.Requests;
-using HomeTask.HomeTask.Core.Services;
+using HomeTask.Core.Services;
+using HomeTask.HomeTask.Core.Enums;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -25,13 +26,15 @@ public class TaskAssignmentControllerTests
     [Fact]
     public async Task Update_MissingTaskReference_ReturnsNotFoundProblemDetails()
     {
-        var assignment = new TaskAssignment(Guid.NewGuid(), Guid.NewGuid());
+        var assignment = new TaskAssignment(Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _assignmentRepository.Assignments.Add(assignment);
 
         var result = await CreateController().Update(assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = Guid.NewGuid(),
-            FamilyMemberId = assignment.FamilyMemberId
+            FamilyMemberId = assignment.FamilyMemberId,
+            DueDate = assignment.DueDate,
+            Status = TaskState.Pending
         });
 
         var notFound = Assert.IsType<NotFoundObjectResult>(result);
@@ -43,15 +46,17 @@ public class TaskAssignmentControllerTests
     [Fact]
     public async Task Update_MissingFamilyMemberReference_ReturnsNotFoundProblemDetails()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", null);
         _taskRepository.Tasks.Add(task);
-        var assignment = new TaskAssignment(task.Id, Guid.NewGuid());
+        var assignment = new TaskAssignment(task.Id, Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(1));
         _assignmentRepository.Assignments.Add(assignment);
 
         var result = await CreateController().Update(assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = task.Id,
-            FamilyMemberId = Guid.NewGuid()
+            FamilyMemberId = Guid.NewGuid(),
+            DueDate = assignment.DueDate,
+            Status = TaskState.Pending
         });
 
         var notFound = Assert.IsType<NotFoundObjectResult>(result);
@@ -63,22 +68,29 @@ public class TaskAssignmentControllerTests
     [Fact]
     public async Task Update_ValidReferences_ReturnsNoContent()
     {
-        var task = new TaskList("Lavar louça", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Lavar louça", null);
         var member = new FamilyMember("Ana", "ana@example.com", "5511999990001");
-        var assignment = new TaskAssignment(task.Id, member.Id);
+        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+        var assignment = new TaskAssignment(task.Id, member.Id, dueDate);
         _taskRepository.Tasks.Add(task);
         _memberRepository.Members.Add(member);
         _assignmentRepository.Assignments.Add(assignment);
-        var completedAt = DateTime.UtcNow;
+        var requestedCompletedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+        var updateStartedAt = DateTime.UtcNow;
 
         var result = await CreateController().Update(assignment.Id, new TaskAssignmentUpdateRequest
         {
             TaskListId = task.Id,
             FamilyMemberId = member.Id,
-            CompletedAt = completedAt
+            DueDate = dueDate,
+            Status = TaskState.Completed
         });
+        var updateFinishedAt = DateTime.UtcNow;
+        var actualCompletedAt = Assert.IsType<DateTime>(assignment.CompletedAt);
 
         Assert.IsType<NoContentResult>(result);
-        Assert.Equal(completedAt, assignment.CompletedAt);
+        Assert.Equal(DateTimeKind.Utc, actualCompletedAt.Kind);
+        Assert.InRange(actualCompletedAt, updateStartedAt, updateFinishedAt);
+        Assert.NotEqual(requestedCompletedAt, actualCompletedAt);
     }
 }

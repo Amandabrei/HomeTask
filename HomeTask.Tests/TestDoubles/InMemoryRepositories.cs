@@ -44,6 +44,13 @@ internal sealed class InMemoryFamilyMemberRepository : IFamilyMemberRepository
 
     public Task<FamilyMember?> GetByIdAsync(Guid id) => Task.FromResult(Members.FirstOrDefault(member => member.Id == id));
 
+    public Task<FamilyMember?> GetByNameAsync(string name)
+    {
+        var normalizedName = name.Trim();
+        return Task.FromResult(Members.FirstOrDefault(member =>
+            string.Equals(member.Name.Trim(), normalizedName, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public Task<FamilyMember?> GetByEmailAsync(string email) => Task.FromResult(Members.FirstOrDefault(member => member.Email == email));
 
     public Task<FamilyMember?> GetByWhatsappAsync(string whatsapp) => Task.FromResult(Members.FirstOrDefault(member => member.Whatsapp == whatsapp));
@@ -76,6 +83,7 @@ internal sealed class InMemoryTaskRepository : ITaskRepository
 {
     public List<TaskList> Tasks { get; } = [];
     public Exception? GetPagedException { get; set; }
+    public bool HasAssignments { get; set; }
 
     public Task<IEnumerable<TaskList>> GetAllAsync() => Task.FromResult<IEnumerable<TaskList>>(Tasks.ToList());
 
@@ -105,8 +113,6 @@ internal sealed class InMemoryTaskRepository : ITaskRepository
             "nametask" => descending ? tasks.OrderByDescending(task => task.NameTask) : tasks.OrderBy(task => task.NameTask),
             "description" => descending ? tasks.OrderByDescending(task => task.Description) : tasks.OrderBy(task => task.Description),
             "createdat" => descending ? tasks.OrderByDescending(task => task.CreatedAt) : tasks.OrderBy(task => task.CreatedAt),
-            "duedate" => descending ? tasks.OrderByDescending(task => task.DueDate) : tasks.OrderBy(task => task.DueDate),
-            "status" => descending ? tasks.OrderByDescending(task => task.Status) : tasks.OrderBy(task => task.Status),
             "isactive" => descending ? tasks.OrderByDescending(task => task.IsActive) : tasks.OrderBy(task => task.IsActive),
             _ => tasks.OrderBy(task => task.NameTask)
         };
@@ -141,6 +147,8 @@ internal sealed class InMemoryTaskRepository : ITaskRepository
         Tasks.RemoveAll(task => task.Id == id);
         return Task.CompletedTask;
     }
+
+    public Task<bool> HasAssignmentsAsync(Guid taskId) => Task.FromResult(HasAssignments);
 }
 
 internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentRepository
@@ -180,10 +188,11 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
                 TaskListId = assignment.TaskListId,
                 FamilyMemberId = assignment.FamilyMemberId,
                 AssignedAt = assignment.AssignedAt,
+                DueDate = assignment.DueDate,
+                Status = assignment.Status,
                 CompletedAt = assignment.CompletedAt,
                 TaskName = task.NameTask,
                 TaskDescription = task.Description,
-                TaskDueDate = task.DueDate,
                 FamilyMemberName = member.Name,
                 FamilyMemberWhatsapp = member.Whatsapp
             };
@@ -203,6 +212,8 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
             "taskname" => descending ? items.OrderByDescending(item => item.TaskName) : items.OrderBy(item => item.TaskName),
             "familymembername" => descending ? items.OrderByDescending(item => item.FamilyMemberName) : items.OrderBy(item => item.FamilyMemberName),
             "assignedat" => descending ? items.OrderByDescending(item => item.AssignedAt) : items.OrderBy(item => item.AssignedAt),
+            "duedate" => descending ? items.OrderByDescending(item => item.DueDate) : items.OrderBy(item => item.DueDate),
+            "status" => descending ? items.OrderByDescending(item => item.Status) : items.OrderBy(item => item.Status),
             "completedat" => descending ? items.OrderByDescending(item => item.CompletedAt) : items.OrderBy(item => item.CompletedAt),
             _ => items.OrderBy(item => item.TaskName)
         };
@@ -238,10 +249,11 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
                 TaskListId = assignment.TaskListId,
                 FamilyMemberId = assignment.FamilyMemberId,
                 AssignedAt = assignment.AssignedAt,
+                DueDate = assignment.DueDate,
+                Status = assignment.Status,
                 CompletedAt = assignment.CompletedAt,
                 TaskName = task.NameTask,
                 TaskDescription = task.Description,
-                TaskDueDate = task.DueDate,
                 FamilyMemberName = member.Name,
                 FamilyMemberWhatsapp = member.Whatsapp
             };
@@ -260,6 +272,8 @@ internal sealed class InMemoryTaskAssignmentRepository : ITaskAssignmentReposito
             "taskname" => descending ? items.OrderByDescending(item => item.TaskName) : items.OrderBy(item => item.TaskName),
             "familymembername" => descending ? items.OrderByDescending(item => item.FamilyMemberName) : items.OrderBy(item => item.FamilyMemberName),
             "assignedat" => descending ? items.OrderByDescending(item => item.AssignedAt) : items.OrderBy(item => item.AssignedAt),
+            "duedate" => descending ? items.OrderByDescending(item => item.DueDate) : items.OrderBy(item => item.DueDate),
+            "status" => descending ? items.OrderByDescending(item => item.Status) : items.OrderBy(item => item.Status),
             "completedat" => descending ? items.OrderByDescending(item => item.CompletedAt) : items.OrderBy(item => item.CompletedAt),
             _ => items.OrderBy(item => item.TaskName)
         };

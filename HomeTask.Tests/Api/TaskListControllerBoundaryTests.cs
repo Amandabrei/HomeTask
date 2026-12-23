@@ -1,7 +1,6 @@
 using HomeTask.Api.Controllers;
 using HomeTask.Core.Domain.Entities;
 using HomeTask.HomeTask.Api.DTOs.Requests;
-using HomeTask.HomeTask.Core.Enums;
 using HomeTask.HomeTask.Core.Services;
 using HomeTask.Tests.TestDoubles;
 using Microsoft.AspNetCore.Mvc;
@@ -19,22 +18,22 @@ public class TaskListControllerBoundaryTests
         var getResult = Assert.IsType<NotFoundObjectResult>(await controller.GetById(Guid.NewGuid()));
         var deleteResult = Assert.IsType<NotFoundObjectResult>(await controller.Delete(Guid.NewGuid()));
 
-        Assert.Equal("Tarefa não encontrada", Assert.IsType<ProblemDetails>(getResult.Value).Title);
-        Assert.Equal("Tarefa não encontrada", Assert.IsType<ProblemDetails>(deleteResult.Value).Title);
+        Assert.Equal("Atividade não encontrada", Assert.IsType<ProblemDetails>(getResult.Value).Title);
+        Assert.Equal("Atividade não encontrada", Assert.IsType<ProblemDetails>(deleteResult.Value).Title);
     }
 
     [Fact]
-    public async Task UpdatePastDueTaskReturnsBadRequest()
+    public async Task UpdateEmptyNameReturnsBadRequest()
     {
         var repository = new InMemoryTaskRepository();
-        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var task = new TaskList("Tarefa", null);
         repository.Tasks.Add(task);
         var controller = CreateController(repository);
 
         var result = Assert.IsType<BadRequestObjectResult>(await controller.Update(task.Id, new TaskListUpdateRequest
         {
-            NameTask = "Tarefa atualizada",
-            DueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(-1)
+            NameTask = " ",
+            Description = "Descrição"
         }));
         var problem = Assert.IsType<ProblemDetails>(result.Value);
 
@@ -43,20 +42,19 @@ public class TaskListControllerBoundaryTests
     }
 
     [Fact]
-    public async Task UpdateStatusForExistingTaskReturnsNoContentAndPersistsStatus()
+    public async Task DeleteTaskWithAssignmentsReturnsConflict()
     {
-        var repository = new InMemoryTaskRepository();
-        var task = new TaskList("Tarefa", null, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+        var repository = new InMemoryTaskRepository { HasAssignments = true };
+        var task = new TaskList("Tarefa", null);
         repository.Tasks.Add(task);
         var controller = CreateController(repository);
 
-        var result = await controller.UpdateStatus(task.Id, new UpdateTaskStatusRequest
-        {
-            Status = TaskState.Completed
-        });
+        var result = Assert.IsType<ConflictObjectResult>(await controller.Delete(task.Id));
+        var problem = Assert.IsType<ProblemDetails>(result.Value);
 
-        Assert.IsType<NoContentResult>(result);
-        Assert.Equal(TaskState.Completed, task.Status);
+        Assert.Equal(409, problem.Status);
+        Assert.Equal("Não foi possível excluir a atividade", problem.Title);
+        Assert.Contains(task, repository.Tasks);
     }
 
     private static TaskListController CreateController(InMemoryTaskRepository repository)

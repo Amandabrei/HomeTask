@@ -37,6 +37,19 @@ public class FamilyMemberRepositoryTests
     }
 
     [Fact]
+    public async Task GetByNameAsync_IgnoresCaseAndOuterWhitespace()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var repository = new FamilyMemberRepository(database.Context);
+        var member = new FamilyMember("  Ana  ", "ana@example.com", "5511999990001");
+        await repository.AddAsync(member);
+
+        var result = await repository.GetByNameAsync(" aNA ");
+
+        Assert.Equal(member.Id, result?.Id);
+    }
+
+    [Fact]
     public async Task AddAsync_DuplicateEmailViolatesUniqueConstraint()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

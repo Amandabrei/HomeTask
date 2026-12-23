@@ -4,6 +4,6 @@
     {
         public Guid TaskListId { get; set; }
         public Guid FamilyMemberId { get; set; }
-
+        public DateOnly DueDate { get; set; }
     }
 }

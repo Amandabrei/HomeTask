@@ -14,6 +14,8 @@ namespace HomeTask.HomeTask.Core.Interfaces
 
         Task DeleteAsync(Guid id);
 
+        Task<bool> HasAssignmentsAsync(Guid taskId);
+
         Task<(IEnumerable<TaskList> Data, int TotalRecords)> GetPagedAsync(
             int page,
             int pageSize,

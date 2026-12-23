@@ -81,6 +81,15 @@ namespace HomeTask.HomeTask.Infra.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
 
+        public async Task<FamilyMember?> GetByNameAsync(string name)
+        {
+            var normalizedName = name.Trim().ToLower();
+
+            return await _context.FamilyMembers
+                .FirstOrDefaultAsync(x =>
+                    x.Name.Trim().ToLower() == normalizedName);
+        }
+
         public async Task<FamilyMember?> GetByEmailAsync(string email)
         {
             return await _context.FamilyMembers

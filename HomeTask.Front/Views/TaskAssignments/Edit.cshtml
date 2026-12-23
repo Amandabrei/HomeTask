@@ -9,7 +9,7 @@
     <div class="mb-4">
         <h1 class="ht-title">Editar atribuição</h1>
         <p class="text-muted mb-0">
-            Atualize a tarefa, o membro responsável ou a data de conclusão.
+            Atualize a tarefa, o membro responsável, a data de vencimento ou o status.
         </p>
     </div>
 
@@ -54,15 +54,31 @@
                 </div>
 
                 <div class="mb-3">
-                    <label asp-for="CompletedAt" class="form-label">
-                        Data de conclusão
+                    <label asp-for="DueDate" class="form-label">
+                        Data de vencimento
                     </label>
 
-                    <input asp-for="CompletedAt"
-                           type="datetime-local"
+                    <input asp-for="DueDate"
+                           type="date"
                            class="form-control" />
 
-                    <span asp-validation-for="CompletedAt"
+                    <span asp-validation-for="DueDate"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Status" class="form-label">
+                        Status
+                    </label>
+
+                    <select asp-for="Status" class="form-select">
+                        <option value="Pending">Pendente</option>
+                        <option value="InProgress">Em andamento</option>
+                        <option value="Completed">Concluída</option>
+                        <option value="Canceled">Cancelada</option>
+                    </select>
+
+                    <span asp-validation-for="Status"
                           class="text-danger"></span>
                 </div>
 

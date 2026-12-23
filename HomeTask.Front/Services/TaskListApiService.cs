@@ -1,4 +1,6 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
+using HomeTask.Core.Domain.Entities;
+using HomeTask.HomeTask.Core.Services;
 using HomeTask.Front.Models;
 using HomeTask.Front.Models.Tasks;
 
@@ -6,85 +8,142 @@ namespace HomeTask.Front.Services;
 
 public class TaskListApiService
 {
-    private readonly HttpClient _httpClient;
+    private readonly TaskService _taskService;
 
-    public TaskListApiService(IHttpClientFactory httpClientFactory)
+    public TaskListApiService(TaskService taskService)
     {
-        _httpClient = httpClientFactory.CreateClient("HomeTaskApi");
+        _taskService = taskService;
     }
 
     public async Task<List<TaskListResponseModel>> GetAllAsync()
     {
-        return await _httpClient.GetFromJsonAsync<List<TaskListResponseModel>>(
-            "api/TaskList") ?? [];
+        var tasks = await _taskService.GetAllAsync();
+
+        return tasks.Select(MapToResponse).ToList();
     }
 
     public async Task<PagedResponseModel<TaskListResponseModel>> GetPagedAsync(
-    int page,
-    int pageSize,
-    string sortBy,
-    string sortDirection,
-    string? filter)
+        int page,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        string? filter)
     {
-        var url =
-            $"api/TaskList/paged" +
-            $"?page={page}" +
-            $"&pageSize={pageSize}" +
-            $"&sortBy={Uri.EscapeDataString(sortBy)}" +
-            $"&sortDirection={Uri.EscapeDataString(sortDirection)}";
-
-        if (!string.IsNullOrWhiteSpace(filter))
+        try
         {
-            url += $"&filter={Uri.EscapeDataString(filter)}";
-        }
+            var result = await _taskService.GetPagedAsync(
+                page,
+                pageSize,
+                sortBy,
+                sortDirection,
+                filter);
 
-        return await _httpClient.GetFromJsonAsync<
-            PagedResponseModel<TaskListResponseModel>>(url)
-            ?? new PagedResponseModel<TaskListResponseModel>();
+            return new PagedResponseModel<TaskListResponseModel>
+            {
+                Page = result.Page,
+                PageSize = result.PageSize,
+                TotalRecords = result.TotalRecords,
+                TotalPages = result.TotalPages,
+                Data = result.Data.Select(MapToResponse).ToList()
+            };
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
     public async Task<TaskListResponseModel?> GetByIdAsync(Guid id)
     {
-        return await _httpClient.GetFromJsonAsync<TaskListResponseModel>(
-            $"api/TaskList/{id}");
+        var task = await _taskService.GetByIdAsync(id);
+
+        return task == null ? null : MapToResponse(task);
     }
 
     public async Task<TaskListResponseModel?> CreateAsync(
         TaskListCreateModel model)
     {
-        var response = await _httpClient.PostAsJsonAsync(
-            "api/TaskList", model);
+        var task = new TaskList(
+            model.NameTask,
+            model.Description);
 
-        response.EnsureSuccessStatusCode();
+        try
+        {
+            await _taskService.AddAsync(task);
 
-        return await response.Content.ReadFromJsonAsync<TaskListResponseModel>();
+            return MapToResponse(task);
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
-   public async Task UpdateAsync(
-        Guid id,
-        TaskListUpdateModel model)
+    public async Task UpdateAsync(Guid id, TaskListUpdateModel model)
     {
-        var response = await _httpClient.PutAsJsonAsync(
-            $"api/TaskList/{id}", model);
+        var task = await _taskService.GetByIdAsync(id);
 
-        response.EnsureSuccessStatusCode();
+        if (task == null)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
+
+        task.NameTask = model.NameTask;
+        task.Description = model.Description;
+
+        try
+        {
+            await _taskService.UpdateAsync(task);
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
-    public async Task UpdateStatusAsync(
-        Guid id,
-        UpdateTaskStatusModel model)
+    public async Task<bool> SetActiveAsync(Guid id, bool isActive)
     {
-        var response = await _httpClient.PatchAsJsonAsync(
-            $"api/TaskList/{id}/status", model);
+        var task = await _taskService.GetByIdAsync(id);
 
-        response.EnsureSuccessStatusCode();
+        if (task == null)
+        {
+            return false;
+        }
+
+        task.IsActive = isActive;
+
+        try
+        {
+            await _taskService.UpdateAsync(task);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            throw new ApiProblemException(HttpStatusCode.BadRequest);
+        }
     }
 
-    public async Task DeleteAsync(Guid id)
+    public async Task<bool> DeleteAsync(Guid id)
     {
-        var response = await _httpClient.DeleteAsync(
-            $"api/TaskList/{id}");
+        try
+        {
+            return await _taskService.DeleteAsync(id);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new ApiProblemException(HttpStatusCode.NotFound);
+        }
+    }
 
-        response.EnsureSuccessStatusCode();
+    private static TaskListResponseModel MapToResponse(TaskList task)
+    {
+        return new TaskListResponseModel
+        {
+            Id = task.Id,
+            NameTask = task.NameTask,
+            Description = task.Description,
+            CreatedAt = task.CreatedAt,
+            IsActive = task.IsActive
+        };
     }
 }

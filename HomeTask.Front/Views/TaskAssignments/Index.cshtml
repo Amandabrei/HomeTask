@@ -198,6 +198,8 @@
                             </a>
                         </th>
 
+                        <th class="text-center">Status</th>
+
                         <th class="text-center">Ações</th>
 
                     </tr>
@@ -227,7 +229,7 @@
                             $"Tarefa: {assignment.TaskName}\n" +
                             $"Descrição: {(string.IsNullOrWhiteSpace(assignment.TaskDescription) ? "Não informada" : assignment.TaskDescription)}\n" +
                             $"Data da atribuição: {assignedAtBrasilia:dd/MM/yyyy}\n" +
-                            $"Data de vencimento: {(assignment.TaskDueDate.HasValue ? assignment.TaskDueDate.Value.ToString("dd/MM/yyyy") : "Não informada")}\n\n" +
+                            $"Data de vencimento: {assignment.DueDate.ToString("dd/MM/yyyy")}\n\n" +
                             $"Quando concluir, atualize o status da tarefa no HomeTask. Obrigado!";
 
                         var whatsappUrl =
@@ -244,7 +246,42 @@
                             </td>
 
                             <td>
-                                @(completedAtBrasilia?.ToString("dd/MM/yyyy HH:mm") ?? "Pendente")
+                                @(completedAtBrasilia?.ToString("dd/MM/yyyy HH:mm") ?? "—")
+                            </td>
+
+                            <td class="text-center">
+                                @switch (assignment.Status)
+                                {
+                                    case HomeTask.HomeTask.Core.Enums.TaskState.Pending:
+                                        <span class="badge bg-warning text-dark">
+                                            Pendente
+                                        </span>
+                                        break;
+
+                                    case HomeTask.HomeTask.Core.Enums.TaskState.InProgress:
+                                        <span class="badge bg-info text-dark">
+                                            Em andamento
+                                        </span>
+                                        break;
+
+                                    case HomeTask.HomeTask.Core.Enums.TaskState.Completed:
+                                        <span class="badge bg-success">
+                                            Concluída
+                                        </span>
+                                        break;
+
+                                    case HomeTask.HomeTask.Core.Enums.TaskState.Canceled:
+                                        <span class="badge bg-danger">
+                                            Cancelada
+                                        </span>
+                                        break;
+
+                                    default:
+                                        <span class="badge bg-secondary">
+                                            Desconhecido
+                                        </span>
+                                        break;
+                                }
                             </td>
 
                             <td class="text-center">
