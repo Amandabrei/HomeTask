@@ -4,6 +4,11 @@ Aplicação web para gerenciamento de tarefas domésticas, permitindo cadastrar 
 
 O projeto foi desenvolvido com **ASP.NET Core MVC, ASP.NET Core Web API, Entity Framework Core e PostgreSQL**, utilizando uma arquitetura em camadas para separar as responsabilidades da aplicação.
 
+<p align="center">
+  <strong>Aplicação em produção:</strong>
+  <a href="https://hometask-api.runasp.net">Acessar HomeTask</a>
+</p>
+
 ---
 
 ## Tecnologias utilizadas
