@@ -47,3 +47,6 @@ publish-front/
 
 # Backup local do Front
 HomeTask.Front/Program.cs.backup
+
+# Artefatos locais de publicação em produção
+/publish-production/
